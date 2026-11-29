@@ -14,9 +14,11 @@ A small local web video editor for vertical videos (reels, 1080×1920). Cut on a
 - **Crop tool** (button «Кадрировать» on the preview): drag the sides of a clip's frame, pan and zoom the picture inside it; presets for full frame, top half and bottom half
 - **Split screen**: a clip can cover only part of the canvas (`region`), so two videos share one frame; the preview matches the export exactly
 - Text and subtitles with styles, `.srt` and `.ass` import
-- Silence removal, multiple projects
+- Silence removal
+- **Project tabs**: open several projects at once and switch like browser tabs; each keeps its own playhead and undo history, and a dot shows that a project changed in the background. Claude sessions work on separate projects at the same time, so you can check one while it edits another
 - Resizable panels (library, properties, timeline): drag the dividers, double-click resets
 - **Local speech recognition** (whisper.cpp): transcript with word timings, find phrases, detect repeated takes, cut by text, captions from the transcript. Nothing leaves your machine (details: [docs/SPEECH.md](docs/SPEECH.md), in Russian)
+- **Person matte** (rembg, local): `matte_person` cuts the person out of a clip and puts the result on a new top overlay track, so graphics on lower tracks go behind them. Runs in the background with progress in the editor (details: [docs/MATTE.md](docs/MATTE.md), in Russian)
 - ffmpeg export with progress, cancel and a fast low-quality preview
 - MCP server (stdio): everything the UI does is available to Claude
 - Local only: no accounts, no cloud, nothing leaves your machine
@@ -44,6 +46,7 @@ Restart the app, then ask Claude: *"Import `/path/to/talk.mp4`, remove the pause
 
 ## Limitations
 - Speech recognition needs a one-time setup (`npm run setup:speech`, about 570 MB for the default model) and is tested on macOS; the Windows setup is automated but not tested on a real machine.
+- The person matte needs a one-time setup (`npm run setup:matte`: a Python environment with rembg plus a 170 MB model, uv or Python 3.10+ required) and is slow on CPU (about 0.4 s per frame); tested on macOS only.
 - The HTTP API has no authentication. It binds to `127.0.0.1` only; never expose it to a network.
 - Homebrew's ffmpeg has no libass/drawtext, so captions are rendered to a PNG track (fonts ship in `public/fonts`).
 - The UI is desktop-only for now (mouse, wide screen). The mobile layout has not been tested. There are no automated UI tests.
@@ -55,6 +58,8 @@ Restart the app, then ask Claude: *"Import `/path/to/talk.mp4`, remove the pause
 | `PORT` | `4317` | server port (binds to `127.0.0.1` only) |
 | `MINICUT_DATA` | `./data` | projects, previews and temp files |
 | `MINICUT_ROOTS` | home and temp folders | folders you may import from and export to (separate with `:`) |
+| `MINICUT_HOME` | `~/.minicut` | speech and matte tools and models |
+| `MINICUT_MATTE_PYTHON` | | Python with rembg, if you don't use `npm run setup:matte` |
 | `MINICUT_LOG` | `info` | `debug`, `info`, `warn`, `error` |
 
 ## Security

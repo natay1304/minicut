@@ -42,5 +42,6 @@ export {
   transcribe,
 } from './ops/speech.js'
 export { cancelRender, frame, preview, render, stopRender } from './ops/render.js'
+export { cancelMatte, matte, matteState, stopMatte } from './ops/matte.js'
 export { ffmpegRun } from './ops/ffmpeg-run.js'
 export { ffmpegHelp, mediaFrame, probeFile } from './ops/tools.js'

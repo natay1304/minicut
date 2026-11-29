@@ -122,6 +122,18 @@ function connectEvents() {
       /* битый пакет */
     }
   })
+  source.addEventListener('matte-progress', (event) => {
+    try {
+      const info = JSON.parse(event.data)
+      if (info.project && info.project !== state.project.name) return
+      if (info.status === 'running') setStatus(`Маска человека: ${info.pct}%`)
+      else if (info.status === 'done') setStatus('Маска готова: клип на верхней дорожке')
+      else if (info.status === 'cancelled') setStatus('Маска отменена')
+      else setStatus(`Маска не получилась: ${info.error || 'ошибка'}`, true)
+    } catch {
+      /* битый пакет */
+    }
+  })
   source.addEventListener('transcribe-progress', (event) => {
     try {
       const info = JSON.parse(event.data)

@@ -38,16 +38,18 @@ npm run mcp:install -- --desktop # допишет конфиг Claude Desktop и
 - «Добавь поверх с 3-й секунды `/Users/me/Videos/graphic.webm` на вторую дорожку, масштаб 0.5, в правый верх».
 - «Загрузи субтитры из `/Users/me/Videos/talk.srt`, подпись стиля sub подними выше».
 - «Расшифруй видео, найди повторные дубли, оставь последние и сделай субтитры» (сначала один раз `npm run setup:speech`).
+- «Вырежи человека из клипа и положи инфографику за него» (сначала один раз `npm run setup:matte`, см. [MATTE.md](MATTE.md)).
 - «Собери быстрый предпросмотр», а финальный `render` только после твоего «собирай».
 
 Claude получает краткую инструкцию автоматически (поле `instructions` MCP-сервера). Ключевые правила:
+- проекты открыты вкладками; каждая сессия Claude работает со своим проектом (тем, что был активен при первом вызове, или созданным `new_project` / `load_project`), а твои вкладки не переключаются, так что можно смотреть один проект, пока Claude монтирует другой;
 - время в секундах; дорожки `main` (клипы идут подряд) и `overlay` … `overlay10` (клип стоит по `start`, больший номер рисуется выше);
 - сначала `get_project`, потом маленькие шаги и проверка результата; любое изменение отменяется `undo`;
 - `scale: 1` покрывает холст, `x` и `y` — смещение в долях холста, `volume` от 0 до 2;
 - экспорт только по просьбе, путь `.mp4` внутри разрешённых папок.
 
 ## 4. Инструменты
-Полный список с соответствием операциям HTTP API: [API.md](API.md). Кратко: `get_project`, `import_media`, `add_clip`, `split`, `trim`, `remove_clip(s)`, `move_clip`, `move_clip_to_track`, `add/remove_overlay_track`, `set_clip(s)`, `scale_speed`, `get_frame`, `get_media_frame`, `probe`, `ffmpeg_help`, `ffmpeg_run`, `detect_silence`, `remove_silence`, `set_canvas`, `add/set/remove_text`, `set_style`, `import_subtitles`, `import_transcript`, `list/new/load/save_project`, `undo`, `redo`, `preview`, `render`, `cancel_render`, расшифровка речи (`speech_status`, `transcribe`, `get_transcript`, `find_in_transcript`, `find_repeats`, `cut_source_range`, `subtitles_from_transcript`); подробнее: [SPEECH.md](SPEECH.md).
+Полный список с соответствием операциям HTTP API: [API.md](API.md). Кратко: `get_project`, `import_media`, `add_clip`, `split`, `trim`, `remove_clip(s)`, `move_clip`, `move_clip_to_track`, `add/remove_overlay_track`, `set_clip(s)`, `scale_speed`, `get_frame`, `get_media_frame`, `probe`, `ffmpeg_help`, `ffmpeg_run`, `detect_silence`, `remove_silence`, `set_canvas`, `add/set/remove_text`, `set_style`, `import_subtitles`, `import_transcript`, `list/new/load/save_project`, `undo`, `redo`, `preview`, `render`, `cancel_render`, маска человека (`matte_person`, `matte_status`, `cancel_matte`, [MATTE.md](MATTE.md)), расшифровка речи (`speech_status`, `transcribe`, `get_transcript`, `find_in_transcript`, `find_repeats`, `cut_source_range`, `subtitles_from_transcript`); подробнее: [SPEECH.md](SPEECH.md).
 
 ### ffmpeg через MCP
 Claude может пользоваться ffmpeg без интерфейса, но только через проверенные инструменты (команду собирает minicut, оболочки нет):

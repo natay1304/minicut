@@ -1,15 +1,18 @@
 # HTTP API и MCP
 
+Сервер держит несколько открытых проектов (вкладок). Запрос работает с проектом из заголовка `X-Project` (имя через `encodeURIComponent`) или параметра `?project=`; без них — с активным. Так разные клиенты и сессии Claude редактируют разные проекты одновременно.
+
 Сервер слушает `127.0.0.1:4317`. Запросы с чужим `Host`/`Origin` получают `403`, `POST` принимает только `application/json`. Ошибки приходят как `{ "error": "...", "code": "..." }`.
 
 ## Эндпоинты
 | Метод | Путь | Описание |
 | --- | --- | --- |
-| GET | `/api/project` | текущий проект |
+| GET | `/api/tabs` | открытые проекты (вкладки) и активный: `{ open, active }` |
+| GET | `/api/project` | проект из заголовка `X-Project` (или `?project=`), иначе активный |
 | POST | `/api/op` | `{ "op": "...", "args": { ... } }` → `{ project, result }` |
 | POST | `/api/import` | `{ "path": "/abs/file.mp4" }` |
 | GET | `/api/browse?dir=` | видеофайлы в папке |
-| GET | `/api/events` | SSE: события `project`, `render-progress` и `transcribe-progress` |
+| GET | `/api/events` | SSE: события `tabs`, `project` (для каждого открытого проекта, в нём поле `name`), `render-progress`, `transcribe-progress` и `matte-progress` (у прогресса есть поле `project`) |
 | POST | `/api/render` | `{ output, width?, height?, fps?, crf?, preset?, audioBitrate?, loudnorm? }` |
 | POST | `/api/render/cancel` | отмена экспорта |
 | POST | `/api/preview` | прокси 540×960; результат на `/preview.mp4` |
@@ -36,7 +39,8 @@
 | `transcribe`, `cancelTranscribe` | `transcribe`, `cancel_transcribe` | расшифровка речи (whisper.cpp), прогресс по SSE `transcribe-progress` |
 | `getTranscript`, `findInTranscript`, `findRepeats` | `get_transcript`, `find_in_transcript`, `find_repeats` | текст фразами, поиск фраз, повторные дубли |
 | `cutSourceRange`, `subtitlesFromTranscript` | `cut_source_range`, `subtitles_from_transcript` | вырезать интервал исходника, подписи из расшифровки |
-| `listProjects`, `newProject`, `loadProject`, `saveProjectAs` | `list_projects`, `new_project`, `load_project`, `save_project_as` | проекты |
+| `listProjects`, `newProject`, `loadProject`, `closeProject`, `listTabs`, `saveProjectAs` | `list_projects`, `new_project`, `load_project`, `save_project_as` | проекты как вкладки. `newProject` и `loadProject` открывают вкладку; `activate: false` не переключает на неё пользователя (MCP делает так всегда, и привязывает сессию к этому проекту). `saveProjectAs` переименовывает вкладку |
+| `matte`, `matteState`, `cancelMatte` | `matte_person`, `matte_status`, `cancel_matte` | маска человека (rembg): клип с вырезанным человеком на новой верхней дорожке; считается в фоне, прогресс по SSE `matte-progress`; подробнее [MATTE.md](MATTE.md) |
 | `undo`, `redo` | `undo`, `redo` | история |
 | `render`, `cancelRender`, `preview` | `render`, `cancel_render`, `preview` | экспорт |
 

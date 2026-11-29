@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HOST, JSON_LIMIT, PORT } from './config.js'
 import { log } from './logger.js'
-import { stopRender } from './ops.js'
+import { stopMatte, stopRender } from './ops.js'
 import { closeClients, mountApi, mountApiFallback } from './routes/api.js'
 import { mountMedia } from './routes/media.js'
 import { jsonOnly, localOnly } from './security.js'
@@ -43,6 +43,7 @@ const server = app.listen(PORT, HOST, () => {
 
 function shutdown() {
   stopRender()
+  stopMatte()
   closeClients()
   server.close(() => process.exit(0))
   setTimeout(() => process.exit(0), 400).unref()

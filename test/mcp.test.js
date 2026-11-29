@@ -55,6 +55,9 @@ test('MCP: initialize, instructions и список инструментов', {
       'cut_source_range',
       'subtitles_from_transcript',
       'speech_status',
+      'matte_person',
+      'matte_status',
+      'cancel_matte',
     ]) {
       assert.ok(names.includes(name), `нет инструмента ${name}`)
     }

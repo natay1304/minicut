@@ -40,6 +40,7 @@ export function slimProject(project) {
 
 ops.on('project', (project) => broadcast('project', slimProject(project)))
 ops.on('tabs', (info) => broadcast('tabs', info))
+ops.on('matte-progress', (info) => broadcast('matte-progress', info))
 ops.on('render-progress', (info) => broadcast('render-progress', info))
 ops.on('transcribe-progress', (info) => broadcast('transcribe-progress', info))
 
@@ -276,6 +277,12 @@ function runOp(op, args) {
       return ops.saveProjectAs(field(args, 'name', 0))
     case 'render':
       return ops.render(renderOpts(args))
+    case 'matte':
+      return ops.matte(objectArgs(args))
+    case 'matteState':
+      return ops.matteState()
+    case 'cancelMatte':
+      return ops.cancelMatte()
     case 'preview':
       return ops.preview()
     case 'cancelRender':

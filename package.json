@@ -11,17 +11,21 @@
     "format": "prettier --write src public test scripts *.js",
     "format:check": "prettier --check src public test scripts *.js",
     "mcp:install": "node scripts/install-mcp.mjs",
-    "setup:speech": "node scripts/setup-speech.mjs"
+    "setup:speech": "node scripts/setup-speech.mjs",
+    "setup:matte": "node scripts/setup-matte.mjs"
   },
   "keywords": [
-    "video-editor",
+    "background-removal",
     "ffmpeg",
     "mcp",
-    "reels"
+    "reels",
+    "rembg",
+    "video-editor",
+    "whisper"
   ],
   "author": "Anastasiya",
   "license": "MIT",
-  "description": "Local web video editor for vertical reels: multi-track timeline, ffmpeg export, HTTP API and MCP server",
+  "description": "Local web video editor for vertical reels: project tabs, multi-track timeline, local speech recognition and person matte, ffmpeg export, HTTP API and MCP server",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@napi-rs/canvas": "^1.1.1",

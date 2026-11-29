@@ -44,7 +44,7 @@ How to work:
 5. Prefer small steps and call get_project to check the result. Every change can be undone with undo.
 6. preview renders a fast low-quality proxy. render writes the final file only when the user asks for it, to an absolute .mp4 path inside the allowed folders.
 7. Never edit files under the project's data folder directly; use the tools.
-8. Look at your work: get_frame shows the project at a time exactly as exported, get_media_frame and probe inspect source files. Speed: set_clip speed (0.25 to 4) per clip, scale_speed for the whole project. Effects: set_clip vfilters / afilters take an ffmpeg filter chain (check names with ffmpeg_help). ffmpeg_run makes a new file (stabilize, grade, music, generated backgrounds) from allowed folders and can import it with importAs; it never overwrites without overwrite: true and never touches project sources.`
+8. Look at your work: get_frame shows the project at a time exactly as exported, get_media_frame and probe inspect source files. Speed: set_clip speed (0.25 to 4) per clip, scale_speed for the whole project. Effects: set_clip vfilters / afilters take an ffmpeg filter chain (check names with ffmpeg_help). matte_person cuts a person out of a clip onto a new top overlay track (background job: poll matte_status), so graphics on lower tracks go behind the person. ffmpeg_run makes a new file (stabilize, grade, music, generated backgrounds) from allowed folders and can import it with importAs; it never overwrites without overwrite: true and never touches project sources.`
 
 const mcp = new McpServer({ name: 'minicut', version: '0.3.1' }, { instructions: INSTRUCTIONS })
 
@@ -640,6 +640,51 @@ mcp.registerTool(
   },
   async ({ mediaId, maxChars, style, replace }) =>
     reply(await op('subtitlesFromTranscript', pack({ mediaId, maxChars, style, replace }))),
+)
+
+mcp.registerTool(
+  'matte_person',
+  {
+    description:
+      'Cut the person out of a clip (local rembg). Runs in the background: it returns at once, then poll matte_status until it says done. The result is a new clip on a NEW TOP overlay track at the same timeline position, crop and speed as the source clip, so anything on lower tracks (graphics, text cards) sits behind the person. mode "cutout" (default) is the person on a transparent background (.webm with alpha); mode "matte" is a black-and-white mask video. Needs npm run setup:matte once (see matte_status). Roughly 0.4 s per frame on a laptop CPU: 3 s of 30 fps video takes about 40 s, so try a short clip first. Re-running the same range reuses the saved result.',
+    inputSchema: {
+      clipId: z.string().describe('Clip id (main track or overlay) whose video contains the person'),
+      mode: z
+        .enum(['cutout', 'matte'])
+        .optional()
+        .describe('cutout: person on transparency (default). matte: black-and-white mask video'),
+      size: z
+        .number()
+        .int()
+        .min(160)
+        .max(1280)
+        .optional()
+        .describe(
+          'Working size of the long side in pixels, default 640. Larger is sharper at the edges and slower',
+        ),
+      model: z
+        .string()
+        .optional()
+        .describe('rembg model, default u2net_human_seg. silueta is about 4 times faster and rougher'),
+    },
+  },
+  async (args) => reply(await op('matte', args)),
+)
+
+mcp.registerTool(
+  'matte_status',
+  {
+    description:
+      'Matte setup and progress: whether rembg and the model are installed (and the setup command if not), the running job with percent, and how the last job of this project ended (done with the new clip, failed with the error, or cancelled).',
+    inputSchema: {},
+  },
+  async () => reply(await op('matteState')),
+)
+
+mcp.registerTool(
+  'cancel_matte',
+  { description: 'Stop a running matte_person job.', inputSchema: {} },
+  async () => reply(await op('cancelMatte')),
 )
 
 mcp.registerTool(

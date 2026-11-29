@@ -19,12 +19,15 @@ Claude (MCP)       ──stdio────►  src/mcp.js ──HTTP──┘   
 | `routes/media.js` | стрим исходников с Range, `/preview.mp4` |
 | `ops.js` | фасад: единый публичный API операций |
 | `ops/project.js` | модель проекта, нормализация и миграция v1→v2, холст, импорт медиа |
-| `ops/history.js` | состояние, `commit`, undo/redo, хранение проектов |
+| `ops/history.js` | открытые проекты (вкладки), у каждого свои `commit` и undo/redo; контекст проекта через `AsyncLocalStorage` (`runIn`), хранение файлов |
 | `ops/clips.js`, `ops/tracks.js` | клипы; оверлей-дорожки и перенос между ними |
 | `ops/texts.js` | подписи, стили, импорт `.srt`/`.ass`, транскрипт |
 | `ops/silence.js` | поиск и вырезание пауз |
 | `ops/render.js` | план рендера, экспорт, предпросмотр, отмена |
 | `ops/speech.js` | расшифровка, поиск, дубли, вырезание по тексту, подписи из расшифровки |
+| `ops/matte.js` | маска человека: фоновая задача, клип на новой верхней дорожке |
+| `matte/engine.js`, `matte/matte.py` | окружение python+rembg, конвейер ffmpeg → rembg → ffmpeg |
+| `matte/setup.js` | установка окружения и модели (`npm run setup:matte`) |
 | `speech/engine.js` | поиск whisper.cpp и модели, запуск, прогресс (macOS, Windows, Linux) |
 | `speech/words.js` | чистые функции: разбор результата, фразы, поиск, дубли, перенос слов на таймлайн |
 | `speech/setup.js` | установка whisper.cpp и модели (`npm run setup:speech`) |
