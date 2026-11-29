@@ -434,8 +434,8 @@ export async function renderFrame(plan, output) {
  * Запускает один произвольный (уже проверенный) вызов ffmpeg. Делит очередь с рендером:
  * одновременно работает только одна тяжёлая задача, её можно отменить через cancel_render.
  */
-export function runJob(args, { output, timeoutMs = 20 * 60 * 1000 } = {}) {
-  if (active) return Promise.reject(new Error('Экспорт или другая задача ffmpeg уже выполняется'))
+export function runJob(args, { output, owner = '', timeoutMs = 20 * 60 * 1000 } = {}) {
+  if (active.has(owner)) return Promise.reject(new Error('Экспорт или другая задача ffmpeg уже выполняется'))
   mkdirSync(path.dirname(output), { recursive: true })
   return new Promise((resolve, reject) => {
     const child = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] })
@@ -446,7 +446,7 @@ export function runJob(args, { output, timeoutMs = 20 * 60 * 1000 } = {}) {
       finishWait = done
     })
     const job = { child, cancelled: false, finished, output }
-    active = job
+    active.set(owner, job)
     const timer = setTimeout(() => {
       job.timedOut = true
       child.kill('SIGKILL')
@@ -455,7 +455,7 @@ export function runJob(args, { output, timeoutMs = 20 * 60 * 1000 } = {}) {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      if (active === job) active = null
+      if (active.get(owner) === job) active.delete(owner)
       if (err) removeFile(output)
       if (job.cancelled && err) {
         const error = new Error('Задача отменена')
@@ -481,13 +481,23 @@ export function runJob(args, { output, timeoutMs = 20 * 60 * 1000 } = {}) {
   })
 }
 
-let active = null
+// Одна тяжёлая задача ffmpeg на проект: разные проекты могут рендериться одновременно.
+const active = new Map()
 
-export function requestCancel() {
-  if (!active) return null
-  active.cancelled = true
-  if (active.child.exitCode == null && active.child.signalCode == null) active.child.kill('SIGKILL')
-  return active.finished
+function cancelJob(job) {
+  job.cancelled = true
+  if (job.child.exitCode == null && job.child.signalCode == null) job.child.kill('SIGKILL')
+  return job.finished
+}
+
+/** owner — имя проекта; null отменяет всё (остановка сервера). */
+export function requestCancel(owner = '') {
+  if (owner === null) {
+    const all = [...active.values()].map(cancelJob)
+    return all.length ? Promise.all(all) : null
+  }
+  const job = active.get(owner)
+  return job ? cancelJob(job) : null
 }
 
 function removeFile(file) {
@@ -526,7 +536,8 @@ export function audioEncodeArgs(plan) {
 }
 
 export function render(plan) {
-  if (active) return Promise.reject(new Error('Экспорт уже выполняется'))
+  const owner = plan.owner ?? ''
+  if (active.has(owner)) return Promise.reject(new Error('Экспорт уже выполняется'))
   mkdirSync(path.dirname(plan.output), { recursive: true })
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
   for (const clip of plan.main) args.push('-i', clip.path)
@@ -566,12 +577,12 @@ export function render(plan) {
       finishWait = done
     })
     const job = { child, cancelled: false, finished, output: plan.output }
-    active = job
+    active.set(owner, job)
 
     const settle = (err) => {
       if (settled) return
       settled = true
-      if (active === job) active = null
+      if (active.get(owner) === job) active.delete(owner)
       if (job.cancelled && err) {
         removeFile(plan.output)
         const error = new Error('Рендер отменён')

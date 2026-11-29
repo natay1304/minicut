@@ -3,6 +3,7 @@ import { removeSelected, splitAtPlayhead } from './editing.js'
 import { hooks } from './hooks.js'
 import { pausePlayback, shuttle, stepFrame, togglePlay } from './playback.js'
 import { state } from './state.js'
+import { tabShortcut } from './tabs.js'
 
 export const keys = new Set()
 
@@ -18,6 +19,7 @@ function dialogOpen() {
 
 function onKeyDown(event) {
   keys.add(event.code)
+  if (tabShortcut(event)) return
   if (typingTarget(event.target)) return
   if (state.drag || state.renaming) return
   const meta = event.metaKey || event.ctrlKey

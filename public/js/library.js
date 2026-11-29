@@ -19,9 +19,7 @@ import { renderTimeline } from './timeline.js'
 import { formatTime, round3 } from './util.js'
 
 export function renderProjectButton() {
-  const name = state.project.name || 'untitled'
-  const summary = $('project-btn')
-  if (summary.textContent !== name) summary.textContent = name
+  document.title = state.project.name ? `${state.project.name} — minicut` : 'minicut'
 }
 
 export function renderLibrary() {

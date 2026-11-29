@@ -11,6 +11,7 @@ import { paintCanvas } from './preview-canvas.js'
 import { clearPlayers, frontVideo, showFrame, syncOverlayPool } from './preview-players.js'
 import { projectSignature, timelineSpan } from './project-model.js'
 import { bindProjects } from './projects.js'
+import { bindTabs, cacheProject, renderTabs, setTabs } from './tabs.js'
 import { pruneSelection, selectOnly } from './selection.js'
 import { bindShortcuts } from './shortcuts.js'
 import { state } from './state.js'
@@ -42,16 +43,22 @@ hooks.renderTimeline = renderTimeline
 hooks.activeStyle = activeStyle
 hooks.frontVideo = frontVideo
 
-export function applyProject(project) {
+export function applyProject(project, opts = {}) {
   if (!project || !Array.isArray(project.tracks) || !Array.isArray(project.media)) return
-  if (state.drag || state.renaming || state.hold) {
+  const prevName = state.project?.name || ''
+  // проект другой вкладки не должен подменять открытый: запоминаем его для переключения
+  if (!opts.force && prevName && project.name !== prevName && state.tabs.includes(project.name)) {
+    cacheProject(project)
+    return
+  }
+  if (!opts.force && (state.drag || state.renaming || state.hold)) {
     state.pendingProject = project
     return
   }
-  const prevName = state.project?.name || ''
   const prevSig = state.signature
   const nextSig = projectSignature(project)
-  const switched = Boolean(prevName) && project.name !== prevName && prevSig && prevSig !== nextSig
+  const switched =
+    !opts.keepView && Boolean(prevName) && project.name !== prevName && prevSig && prevSig !== nextSig
   state.signature = nextSig
   state.project = project
   if (switched) {
@@ -85,11 +92,19 @@ function renderAll() {
   renderTimeline()
   renderInspector()
   renderProjectButton()
+  renderTabs()
   renderTranscript()
 }
 
 function connectEvents() {
   const source = new EventSource('/api/events')
+  source.addEventListener('tabs', (event) => {
+    try {
+      setTabs(JSON.parse(event.data))
+    } catch {
+      /* битый пакет */
+    }
+  })
   source.addEventListener('project', (event) => {
     try {
       applyProject(JSON.parse(event.data))
@@ -100,14 +115,18 @@ function connectEvents() {
   source.addEventListener('render-progress', (event) => {
     if (!state.rendering) return
     try {
-      showProgress(JSON.parse(event.data))
+      const info = JSON.parse(event.data)
+      if (info.project && info.project !== state.project.name) return
+      showProgress(info)
     } catch {
       /* битый пакет */
     }
   })
   source.addEventListener('transcribe-progress', (event) => {
     try {
-      onTranscribeProgress(JSON.parse(event.data))
+      const info = JSON.parse(event.data)
+      if (info.project && info.project !== state.project.name) return
+      onTranscribeProgress(info)
     } catch {
       /* битый пакет */
     }
@@ -123,6 +142,7 @@ function bind() {
   bindTexts()
   bindTranscript()
   bindProjects()
+  bindTabs()
   bindExport()
   bindShortcuts()
   bindPanels()
@@ -131,13 +151,16 @@ function bind() {
 
 export async function init() {
   bind()
-  connectEvents()
   renderAll()
   try {
-    applyProject(await request('GET', '/api/project'))
+    const info = await request('GET', '/api/tabs')
+    state.tabs = info.open
+    applyProject(await request('GET', '/api/project', undefined, info.active), { force: true })
+    setTabs(info)
   } catch (err) {
     setStatus(err.message, true)
   }
+  connectEvents()
   requestAnimationFrame(() => {
     if (!state.drag) renderTimeline()
   })

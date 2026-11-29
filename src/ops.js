@@ -1,5 +1,8 @@
 export { importMedia, OpError, setCanvas } from './ops/project.js'
 export {
+  activeProject,
+  closeProject,
+  currentName,
   getProject,
   listProjects,
   loadProject,
@@ -7,7 +10,10 @@ export {
   on,
   previewFile,
   redo,
+  requireProject,
+  runIn,
   saveProjectAs,
+  tabsInfo,
   undo,
 } from './ops/history.js'
 export {

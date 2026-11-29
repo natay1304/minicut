@@ -20,6 +20,9 @@ const CLIP_PATCH_KEYS = [
   'afilters',
 ]
 
+// Операции, после которых показываем проект из result.name, а не тот, что был в запросе.
+const NAV_OPS = new Set(['newProject', 'loadProject', 'closeProject', 'saveProjectAs'])
+
 const clients = new Set()
 
 // Слова расшифровки занимают много места и не нужны в каждом ответе: вместо них отдаём число слов.
@@ -36,6 +39,7 @@ export function slimProject(project) {
 }
 
 ops.on('project', (project) => broadcast('project', slimProject(project)))
+ops.on('tabs', (info) => broadcast('tabs', info))
 ops.on('render-progress', (info) => broadcast('render-progress', info))
 ops.on('transcribe-progress', (info) => broadcast('transcribe-progress', info))
 
@@ -54,7 +58,29 @@ export function closeClients() {
   for (const client of clients) client.end()
 }
 
+/**
+ * Запрос работает с проектом из заголовка X-Project или параметра ?project=.
+ * Без него — с активным проектом (так работали старые клиенты).
+ */
+export function projectScope(req, res, next) {
+  const raw = req.get('x-project') || req.query.project
+  if (typeof raw !== 'string' || !raw) return next()
+  try {
+    // заголовки HTTP не несут кириллицу, поэтому имя приходит в encodeURIComponent
+    const name = decodeURIComponent(raw)
+    ops.runIn(name, next)
+  } catch (err) {
+    next(err)
+  }
+}
+
 export function mountApi(app) {
+  app.use('/api', projectScope)
+
+  app.get('/api/tabs', (_req, res) => {
+    res.json(ops.tabsInfo())
+  })
+
   app.get('/api/project', (_req, res) => {
     res.json(slimProject(ops.getProject()))
   })
@@ -91,7 +117,12 @@ export function mountApi(app) {
     })
     res.write('\n')
     clients.add(res)
-    res.write(`event: project\ndata: ${JSON.stringify(slimProject(ops.getProject()))}\n\n`)
+    const info = ops.tabsInfo()
+    res.write(`event: tabs\ndata: ${JSON.stringify(info)}\n\n`)
+    for (const name of info.open) {
+      const project = ops.runIn(name, () => slimProject(ops.getProject()))
+      res.write(`event: project\ndata: ${JSON.stringify(project)}\n\n`)
+    }
     const timer = setInterval(() => res.write(': ping\n\n'), 15000)
     req.on('close', () => {
       clearInterval(timer)
@@ -103,7 +134,11 @@ export function mountApi(app) {
     try {
       const { op, args } = req.body ?? {}
       const result = await runOp(op, args)
-      res.json({ project: slimProject(ops.getProject()), result })
+      const target = NAV_OPS.has(op) && result?.name ? result.name : null
+      const project = target
+        ? ops.runIn(target, () => slimProject(ops.getProject()))
+        : slimProject(ops.getProject())
+      res.json({ project, result, tabs: ops.tabsInfo() })
     } catch (err) {
       next(err)
     }
@@ -230,9 +265,13 @@ function runOp(op, args) {
     case 'listProjects':
       return ops.listProjects()
     case 'newProject':
-      return ops.newProject(field(args, 'name', 0))
+      return ops.newProject(field(args, 'name', 0), navOptions(args))
     case 'loadProject':
-      return ops.loadProject(field(args, 'name', 0))
+      return ops.loadProject(field(args, 'name', 0), navOptions(args))
+    case 'closeProject':
+      return ops.closeProject(field(args, 'name', 0))
+    case 'listTabs':
+      return ops.tabsInfo()
     case 'saveProjectAs':
       return ops.saveProjectAs(field(args, 'name', 0))
     case 'render':
@@ -250,6 +289,11 @@ function field(args, name, index) {
   if (Array.isArray(args)) return args[index]
   if (args && typeof args === 'object') return args[name]
   return undefined
+}
+
+function navOptions(args) {
+  const activate = field(args, 'activate', 1)
+  return activate === false ? { activate: false } : {}
 }
 
 function objectArgs(args) {

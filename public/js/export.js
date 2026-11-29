@@ -132,7 +132,7 @@ async function runPreview() {
 
 function openProxy() {
   const video = $('proxy-video')
-  video.src = `/preview.mp4?t=${Date.now()}`
+  video.src = `/preview.mp4?project=${encodeURIComponent(state.project.name)}&t=${Date.now()}`
   const dialog = $('preview-dialog')
   if (!dialog.open) dialog.showModal()
   video.play().catch(() => {})

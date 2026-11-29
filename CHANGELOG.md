@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Project tabs: open several projects at once and switch between them like browser tabs (click, × or middle click to close, `+` to open or create, Alt+1…9 and Alt+[ / ] to switch). Each tab keeps its own playhead, selection and undo history. A dot on a tab means that project changed in the background
+- Several sessions can edit different projects at the same time: every MCP session works on its own project, `new_project` and `load_project` open a tab without taking the user's focus. The HTTP API takes the project from the `X-Project` header or `?project=`
+- Each project has its own preview file and its own export slot (two projects can render at once)
+
 ## 0.3.1
 
 - Subtitle color: «Цвет — всем стилям» button; captions snap to each other and no longer overlap while dragging

@@ -15,31 +15,40 @@
   <body>
     <div class="app">
       <header class="topbar">
+        <nav class="tabbar" id="tabbar" aria-label="Проекты">
+          <div class="tab-list" id="tab-list" role="tablist"></div>
+          <details class="project-menu" id="project-menu">
+            <summary
+              id="project-btn"
+              aria-label="Открыть или создать проект"
+              title="Открыть или создать проект"
+            >
+              +
+            </summary>
+            <div class="project-pop">
+              <div class="subhead">Все проекты</div>
+              <ul id="project-list" class="file-list"></ul>
+              <form id="project-create" class="stack-form tight">
+                <label for="project-name">Имя</label>
+                <input
+                  id="project-name"
+                  type="text"
+                  maxlength="80"
+                  placeholder="reel-a"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <div class="row">
+                  <button type="submit">Новый</button>
+                  <button type="button" id="project-save">Сохранить как</button>
+                </div>
+              </form>
+            </div>
+          </details>
+        </nav>
         <div class="brand" role="img" aria-label="minicut">
           <span aria-hidden="true">M<i>i</i>N<i>i</i>C<i>u</i>T</span>
         </div>
-        <details class="project-menu" id="project-menu">
-          <summary id="project-btn">untitled</summary>
-          <div class="project-pop">
-            <div class="subhead">Проекты</div>
-            <ul id="project-list" class="file-list"></ul>
-            <form id="project-create" class="stack-form tight">
-              <label for="project-name">Имя</label>
-              <input
-                id="project-name"
-                type="text"
-                maxlength="80"
-                placeholder="reel-a"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <div class="row">
-                <button type="submit">Новый</button>
-                <button type="button" id="project-save">Сохранить как</button>
-              </div>
-            </form>
-          </div>
-        </details>
         <div class="transport">
           <button type="button" id="play-btn" class="icon-btn" aria-label="Воспроизведение">
             <svg id="icon-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">

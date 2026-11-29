@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -10,7 +11,8 @@ const dataDir = process.env.MINICUT_DATA ? path.resolve(process.env.MINICUT_DATA
 const projectFile = path.join(dataDir, 'project.json')
 const projectsDir = path.join(dataDir, 'projects')
 const currentFile = path.join(dataDir, 'current.txt')
-const previewMp4 = path.join(dataDir, 'preview.mp4')
+const tabsFile = path.join(dataDir, 'tabs.json')
+const previewsDir = path.join(dataDir, 'previews')
 const HISTORY_LIMIT = 100
 
 const listeners = new Map()
@@ -74,57 +76,150 @@ function readCurrentName() {
   return text
 }
 
-function loadInitial() {
-  const current = readCurrentName()
-  if (current && existsSync(projectPath(current))) {
-    return normalizeProject(readJson(projectPath(current)), current)
+// Открытые проекты (вкладки). Каждый живёт со своей историей; сервер по умолчанию работает с active.
+// Конкретный проект выбирается через runIn(name, fn): так параллельные запросы не мешают друг другу.
+const docs = new Map()
+const scope = new AsyncLocalStorage()
+let tabs = []
+let activeName = null
+
+function readTabsFile() {
+  try {
+    const raw = JSON.parse(readFileSync(tabsFile, 'utf8'))
+    return Array.isArray(raw?.open) ? raw.open.filter((name) => typeof name === 'string') : []
+  } catch {
+    return []
   }
-  if (existsSync(projectFile)) return normalizeProject(readJson(projectFile), 'default')
-  return emptyProject('untitled')
 }
 
-let project
+function saveTabs() {
+  try {
+    mkdirSync(dataDir, { recursive: true })
+    atomicWrite(tabsFile, { open: tabs })
+    const tmp = `${currentFile}.tmp`
+    writeFileSync(tmp, `${activeName}\n`)
+    renameSync(tmp, currentFile)
+  } catch (err) {
+    log.error(`Не удалось сохранить вкладки: ${err.message}`)
+  }
+}
+
+function loadDoc(name) {
+  const file = projectPath(name)
+  if (!existsSync(file)) throw new OpError(`Проект не найден: ${name}`, 404)
+  let project
+  try {
+    project = normalizeProject(readJson(file), name)
+  } catch (err) {
+    throw new OpError(err.message)
+  }
+  project.name = name
+  return { project, undo: [], redo: [] }
+}
+
+function ensureDoc(name) {
+  let doc = docs.get(name)
+  if (!doc) {
+    doc = loadDoc(name)
+    docs.set(name, doc)
+  }
+  if (!tabs.includes(name)) {
+    tabs.push(name)
+    saveTabs()
+    emit('tabs', tabsInfo())
+  }
+  return doc
+}
+
+function initTabs() {
+  const wanted = readTabsFile()
+  const current = readCurrentName()
+  if (current && !wanted.includes(current)) wanted.push(current)
+  for (const name of wanted) {
+    if (tabs.includes(name) || !existsSync(projectPath(name))) continue
+    try {
+      docs.set(name, loadDoc(name))
+      tabs.push(name)
+    } catch (err) {
+      log.error(`Проект ${name} пропущен: ${err.message}`)
+    }
+  }
+  if (!tabs.length) {
+    if (existsSync(projectFile)) {
+      const legacy = normalizeProject(readJson(projectFile), 'default')
+      docs.set(legacy.name, { project: legacy, undo: [], redo: [] })
+      tabs.push(legacy.name)
+    } else {
+      docs.set('untitled', { project: emptyProject('untitled'), undo: [], redo: [] })
+      tabs.push('untitled')
+    }
+  }
+  activeName = current && tabs.includes(current) ? current : tabs[0]
+}
+
 try {
-  project = loadInitial()
+  initTabs()
 } catch (err) {
   log.error(err.message)
   process.exit(1)
 }
 
-let undoStack = []
-let redoStack = []
+export function tabsInfo() {
+  return { open: tabs.slice(), active: activeName }
+}
+
+export function activeProject() {
+  return activeName
+}
+
+export function currentName() {
+  return scope.getStore() ?? activeName
+}
+
+function doc() {
+  const found = docs.get(currentName())
+  if (!found) throw new OpError('Проект не открыт', 404)
+  return found
+}
+
+/** Выполняет fn в контексте проекта name (открывает его, если он ещё не открыт). */
+export function runIn(name, fn) {
+  const safe = safeName(name)
+  ensureDoc(safe)
+  return scope.run(safe, fn)
+}
+
+/** Проверяет, что проект name можно открыть. Запросы без имени работают с активным проектом. */
+export function requireProject(name) {
+  const safe = safeName(name)
+  if (!docs.has(safe) && !existsSync(projectPath(safe))) throw new OpError(`Проект не найден: ${safe}`, 404)
+  return safe
+}
 
 function persist(next) {
   mkdirSync(projectsDir, { recursive: true })
   atomicWrite(projectPath(next.name), next)
-  const tmp = `${currentFile}.tmp`
-  writeFileSync(tmp, `${next.name}\n`)
-  renameSync(tmp, currentFile)
 }
 
 export function commit(mutator) {
-  const next = clone(project)
+  const d = doc()
+  const next = clone(d.project)
   const result = mutator(next)
-  undoStack.push(clone(project))
-  if (undoStack.length > HISTORY_LIMIT) undoStack.shift()
-  redoStack = []
-  project = next
-  persist(project)
-  emit('project', clone(project))
+  d.undo.push(clone(d.project))
+  if (d.undo.length > HISTORY_LIMIT) d.undo.shift()
+  d.redo = []
+  d.project = next
+  persist(d.project)
+  emit('project', clone(d.project))
   return clone(result)
 }
 
-function publish(next) {
-  project = next
-  persist(project)
-  const snapshot = clone(project)
+function publish(d, next) {
+  d.project = next
+  persist(d.project)
+  const snapshot = clone(d.project)
   emit('project', snapshot)
   return snapshot
-}
-
-function replaceDraft(draft, next) {
-  for (const key of Object.keys(draft)) delete draft[key]
-  Object.assign(draft, next)
 }
 
 bindCommit(commit)
@@ -134,25 +229,28 @@ export function dataRoot() {
 }
 
 export function getProject() {
-  return clone(project)
+  return clone(doc().project)
 }
 
-export function previewFile() {
-  return previewMp4
+/** Файл превью своего проекта: у каждого проекта оно отдельное. */
+export function previewFile(name = currentName()) {
+  return path.join(previewsDir, `${safeName(name)}.mp4`)
 }
 
 export function undo() {
-  if (!undoStack.length) throw new OpError('Нечего отменять')
-  redoStack.push(clone(project))
-  if (redoStack.length > HISTORY_LIMIT) redoStack.shift()
-  return publish(undoStack.pop())
+  const d = doc()
+  if (!d.undo.length) throw new OpError('Нечего отменять')
+  d.redo.push(clone(d.project))
+  if (d.redo.length > HISTORY_LIMIT) d.redo.shift()
+  return publish(d, d.undo.pop())
 }
 
 export function redo() {
-  if (!redoStack.length) throw new OpError('Нечего повторять')
-  undoStack.push(clone(project))
-  if (undoStack.length > HISTORY_LIMIT) undoStack.shift()
-  return publish(redoStack.pop())
+  const d = doc()
+  if (!d.redo.length) throw new OpError('Нечего повторять')
+  d.undo.push(clone(d.project))
+  if (d.undo.length > HISTORY_LIMIT) d.undo.shift()
+  return publish(d, d.redo.pop())
 }
 
 export function listProjects() {
@@ -163,36 +261,88 @@ export function listProjects() {
     .sort((a, b) => a.localeCompare(b))
 }
 
-export function newProject(name) {
-  const safe = safeName(name)
-  if (existsSync(projectPath(safe))) throw new OpError(`Проект уже существует: ${safe}`)
-  return commit((draft) => {
-    replaceDraft(draft, emptyProject(safe))
-    return { name: safe }
-  })
+function activate(name) {
+  if (activeName === name) return
+  activeName = name
+  saveTabs()
+  emit('tabs', tabsInfo())
 }
 
-export function loadProject(name) {
+/**
+ * Новый проект открывается отдельной вкладкой. activate: false оставляет пользователя
+ * на его вкладке (так работает нейросеть, пока он смотрит другой проект).
+ */
+export function newProject(name, options = {}) {
   const safe = safeName(name)
-  const file = projectPath(safe)
-  if (!existsSync(file)) throw new OpError(`Проект не найден: ${safe}`)
-  let next
-  try {
-    next = normalizeProject(readJson(file), safe)
-  } catch (err) {
-    throw new OpError(err.message)
+  if (existsSync(projectPath(safe)) || docs.has(safe)) throw new OpError(`Проект уже существует: ${safe}`)
+  const created = { project: emptyProject(safe), undo: [], redo: [] }
+  docs.set(safe, created)
+  tabs.push(safe)
+  persist(created.project)
+  if (options.activate === false) {
+    saveTabs()
+    emit('tabs', tabsInfo())
+  } else {
+    activeName = safe
+    saveTabs()
+    emit('tabs', tabsInfo())
   }
-  next.name = safe
-  return commit((draft) => {
-    replaceDraft(draft, next)
-    return { name: safe }
-  })
+  emit('project', clone(created.project))
+  return { name: safe }
 }
 
+/** Открывает сохранённый проект вкладкой (если он уже открыт, ничего не пересоздаёт). */
+export function loadProject(name, options = {}) {
+  const safe = safeName(name)
+  ensureDoc(safe)
+  if (options.activate !== false) activate(safe)
+  emit('project', clone(docs.get(safe).project))
+  return { name: safe }
+}
+
+/** Закрывает вкладку. Файл проекта остаётся на диске. Возвращает вкладку, которая откроется вместо неё. */
+export function closeProject(name) {
+  const safe = safeName(name)
+  const index = tabs.indexOf(safe)
+  if (index === -1) throw new OpError(`Проект не открыт: ${safe}`, 404)
+  tabs.splice(index, 1)
+  docs.delete(safe)
+  if (!tabs.length) {
+    const fresh = existsSync(projectPath('untitled')) ? 'untitled' : null
+    if (fresh) ensureDoc(fresh)
+    else {
+      docs.set('untitled', { project: emptyProject('untitled'), undo: [], redo: [] })
+      tabs.push('untitled')
+    }
+  }
+  if (activeName === safe) activeName = tabs[Math.min(index, tabs.length - 1)]
+  saveTabs()
+  emit('tabs', tabsInfo())
+  return { closed: safe, name: activeName }
+}
+
+/** Сохранить как: проект копируется под новым именем и занимает его вкладку. Старый файл остаётся. */
 export function saveProjectAs(name) {
   const safe = safeName(name)
-  return commit((draft) => {
+  const old = currentName()
+  if (safe === old) {
+    persist(doc().project)
+    return { name: safe }
+  }
+  if (docs.has(safe)) throw new OpError(`Проект уже открыт: ${safe}`)
+  const d = doc()
+  const result = commit((draft) => {
     draft.name = safe
     return { name: safe }
   })
+  // commit записал файл под новым именем в d.project; переносим запись и вкладку
+  d.undo = []
+  d.redo = []
+  docs.delete(old)
+  docs.set(safe, d)
+  tabs[tabs.indexOf(old)] = safe
+  if (activeName === old) activeName = safe
+  saveTabs()
+  emit('tabs', tabsInfo())
+  return result
 }

@@ -179,16 +179,120 @@ input[type='checkbox'] {
   flex: none;
 }
 
+.tabbar {
+  order: -1;
+  flex: 1 1 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  margin: -2px 0 2px;
+}
+
+.tab-list {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  flex: 0 1 180px;
+  min-width: 96px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid var(--line);
+  border-bottom-color: transparent;
+  background: var(--sunken);
+  color: var(--muted);
+}
+
+.tab.is-active {
+  background: var(--bg);
+  border-color: var(--line-strong);
+  border-bottom-color: var(--bg);
+  color: var(--text);
+}
+
+.tab-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 var(--accent);
+  animation: tab-pulse 1.6s ease-out infinite;
+}
+
+.tab-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--faint);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tab-close:hover {
+  background: var(--dot);
+  color: var(--text);
+}
+
+@keyframes tab-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(229, 86, 74, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 7px rgba(229, 86, 74, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-dot {
+    animation: none;
+  }
+}
+
 .project-menu {
   position: relative;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
 .project-menu summary {
   list-style: none;
   height: 32px;
-  max-width: min(180px, 28vw);
+  min-width: 32px;
+  justify-content: center;
   padding: 0 10px;
   display: flex;
   align-items: center;

@@ -1,4 +1,5 @@
 import { postOp, setStatus } from './api.js'
+import { createTab, openTab, switchTab } from './tabs.js'
 import { $, state } from './state.js'
 
 function renderProjectList(names) {
@@ -42,7 +43,7 @@ async function createProject() {
     return
   }
   try {
-    await postOp('newProject', { name })
+    await createTab(name)
     $('project-name').value = ''
     $('project-menu').open = false
     setStatus(`Новый проект «${name}»`)
@@ -59,6 +60,7 @@ async function saveAs() {
   }
   try {
     await postOp('saveProjectAs', { name })
+    await switchTab(name)
     $('project-menu').open = false
     setStatus(`Сохранено как «${name}»`)
   } catch {
@@ -68,7 +70,7 @@ async function saveAs() {
 
 async function loadNamed(name) {
   try {
-    await postOp('loadProject', { name })
+    await openTab(name)
     setStatus(`Открыт проект «${name}»`)
   } catch {
     /* статус уже показан */

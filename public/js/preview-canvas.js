@@ -178,5 +178,5 @@ export function paintTransport() {
 }
 
 export function mediaUrl(id) {
-  return `/media/${encodeURIComponent(id)}`
+  return `/media/${encodeURIComponent(id)}?project=${encodeURIComponent(state.project.name)}`
 }

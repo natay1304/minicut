@@ -1,3 +1,4 @@
+import { hooks } from './hooks.js'
 import { state, statusEl } from './state.js'
 
 let applyProject = () => {}
@@ -17,16 +18,21 @@ export function setStatus(text, isError = false) {
   }
 }
 
-export async function request(method, url, body) {
+/** Имя проекта в заголовке: HTTP-заголовки не несут кириллицу, поэтому encodeURIComponent. */
+export function projectHeaders(name = state.project.name) {
+  return name ? { 'X-Project': encodeURIComponent(name) } : {}
+}
+
+export async function request(method, url, body, project) {
   let res
   try {
     res = await fetch(
       url,
       method === 'GET'
-        ? undefined
+        ? { headers: projectHeaders(project) }
         : {
             method,
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...projectHeaders(project) },
             body: JSON.stringify(body ?? {}),
           },
     )
@@ -51,6 +57,7 @@ export function postOp(op, args) {
   return enqueue(async () => {
     const data = await request('POST', '/api/op', { op, args })
     if (data.project) applyProject(data.project)
+    if (data.tabs) hooks.setTabs?.(data.tabs)
     if (statusEl.classList.contains('is-error')) setStatus('')
     return data.result
   }).catch((err) => {

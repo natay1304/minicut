@@ -12,6 +12,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const READY_MS = 10000
 
 let child = null
+// Проект этой сессии: нейросеть работает с ним, даже если пользователь переключил вкладку в браузере.
+let bound = null
 
 const track = z
   .string()
@@ -34,6 +36,7 @@ const regionField = z
 const INSTRUCTIONS = `minicut is a local video editor. You edit a timeline; the user watches the same project live in the browser at ${BASE}.
 
 How to work:
+0. Several projects can be open as tabs; this session works on one of them (the one active when you first call a tool, or the one you create or open with new_project / load_project). Other sessions and the user can work on other projects at the same time.
 1. get_project first. Times are seconds. Tracks: main (clips play one after another, deleting a clip shifts the rest) and overlay, overlay2 … overlay10 (free clips placed by "start"; a higher number is drawn on top).
 2. import_media with an absolute path (inside the user's home or temp folder, video files only), then add_clip with in/out inside the source file.
 3. Cut with split / trim / remove_clip, reorder with move_clip, tune a clip with set_clip (scale 1 covers the canvas or its region; x/y are fractions of that area, 0 is centered; region null is the full frame, top half {x:0,y:0,w:1,h:0.5}, bottom half {x:0,y:0.5,w:1,h:0.5}; volume 0..2, fadeIn/fadeOut seconds). Overlays are muted by default.
@@ -651,34 +654,40 @@ mcp.registerTool(
 mcp.registerTool(
   'new_project',
   {
-    description: 'Create an empty project and switch to it.',
+    description:
+      "Create an empty project in a new tab and work on it from now on in this session. The user's own tab does not change, so they can keep checking another project meanwhile.",
     inputSchema: {
       name: z.string().describe('New project name'),
     },
   },
-  async ({ name }) => reply(await op('newProject', { name })),
+  async ({ name }) => reply(await openProject('newProject', name)),
 )
 
 mcp.registerTool(
   'load_project',
   {
-    description: 'Open a saved project by name.',
+    description:
+      "Open a saved project by name in its own tab and work on it from now on in this session. The user's own tab does not change.",
     inputSchema: {
       name: z.string().describe('Project name'),
     },
   },
-  async ({ name }) => reply(await op('loadProject', { name })),
+  async ({ name }) => reply(await openProject('loadProject', name)),
 )
 
 mcp.registerTool(
   'save_project_as',
   {
-    description: 'Save the current project under a new name and switch to it.',
+    description: "Save this session's project under a new name (its tab is renamed) and keep working on it.",
     inputSchema: {
       name: z.string().describe('Project name'),
     },
   },
-  async ({ name }) => reply(await op('saveProjectAs', { name })),
+  async ({ name }) => {
+    const result = await op('saveProjectAs', { name })
+    if (result?.name) bound = result.name
+    return reply(result)
+  },
 )
 
 mcp.registerTool(
@@ -761,6 +770,12 @@ function pack(fields) {
   return args
 }
 
+async function openProject(opName, name) {
+  const result = await op(opName, { name, activate: false })
+  if (result?.name) bound = result.name
+  return result
+}
+
 async function op(name, args = {}) {
   const data = await api('POST', '/api/op', { op: name, args })
   return data.result
@@ -769,9 +784,12 @@ async function op(name, args = {}) {
 async function api(method, pathname, body) {
   let res
   try {
+    const headers = {}
+    if (body !== undefined) headers['content-type'] = 'application/json'
+    if (bound) headers['x-project'] = encodeURIComponent(bound)
     res = await fetch(`${BASE}${pathname}`, {
       method,
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (err) {
@@ -787,6 +805,10 @@ async function api(method, pathname, body) {
     }
   }
   if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+  if (!bound) {
+    const first = pathname === '/api/project' ? data?.name : data?.project?.name
+    if (typeof first === 'string' && first) bound = first
+  }
   return data
 }
 

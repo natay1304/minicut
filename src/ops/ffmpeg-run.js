@@ -4,7 +4,7 @@ import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { runJob, round3 } from '../ffmpeg.js'
 import { VIDEO_EXT, checkPath } from '../paths.js'
-import { getProject } from './history.js'
+import { currentName, getProject } from './history.js'
 import { OpError, findMedia, importMedia, mustNum } from './project.js'
 import { PROBE_EXT, probeFile } from './tools.js'
 
@@ -218,7 +218,7 @@ export async function ffmpegRun(options = {}) {
   const timeoutMin =
     options.timeoutMinutes == null ? 20 : boundedNumber(options.timeoutMinutes, 'timeoutMinutes', 1, 120)
   try {
-    await runJob(plan.args, { output: plan.output, timeoutMs: timeoutMin * 60000 })
+    await runJob(plan.args, { output: plan.output, owner: currentName(), timeoutMs: timeoutMin * 60000 })
   } catch (err) {
     if (err.cancelled) throw new OpError('Задача отменена')
     throw new OpError(`ffmpeg: ${err.message}`, 500)

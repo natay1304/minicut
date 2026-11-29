@@ -19,7 +19,7 @@ import {
   round3,
   wordsOnTimeline,
 } from '../speech/words.js'
-import { commit, emit, getProject } from './history.js'
+import { commit, currentName, emit, getProject } from './history.js'
 import { OpError, findMedia, mustNum, nextId, speedOf } from './project.js'
 import { keepRanges } from './silence.js'
 import { trackById } from './tracks.js'
@@ -62,7 +62,8 @@ export async function transcribe(mediaId, options = {}) {
   if (!status.ready) throw new OpError(`Не установлено: ${status.missing.join(', ')}. ${status.hint}`, 424)
 
   const workDir = mkdtempSync(path.join(os.tmpdir(), 'minicut-speech-'))
-  const progress = (pct, stage) => emit('transcribe-progress', { mediaId, pct, stage })
+  const progress = (pct, stage) =>
+    emit('transcribe-progress', { project: currentName(), mediaId, pct, stage })
   try {
     progress(0, 'audio')
     const wavPath = path.join(workDir, 'audio.wav')
@@ -87,7 +88,13 @@ export async function transcribe(mediaId, options = {}) {
     progress(100, 'done')
     return { mediaId, language: parsed.language, wordCount: parsed.words.length, duration: media.duration }
   } catch (err) {
-    emit('transcribe-progress', { mediaId, pct: null, stage: 'failed', error: String(err.message || err) })
+    emit('transcribe-progress', {
+      project: currentName(),
+      mediaId,
+      pct: null,
+      stage: 'failed',
+      error: String(err.message || err),
+    })
     throw asOpError(err)
   } finally {
     try {

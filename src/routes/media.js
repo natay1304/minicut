@@ -2,8 +2,11 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { MIME } from '../config.js'
 import * as ops from '../ops.js'
+import { projectScope } from './api.js'
 
 export function mountMedia(app) {
+  app.use(['/preview.mp4', '/media'], projectScope)
+
   app.get('/preview.mp4', (req, res, next) => {
     const file = ops.previewFile()
     if (!existsSync(file)) {

@@ -50,6 +50,10 @@ export function emptyProject() {
 
 export const state = {
   project: emptyProject(),
+  tabs: [],
+  tabCache: new Map(),
+  tabView: new Map(),
+  tabDirty: new Set(),
   selectedIds: new Set(),
   primaryId: null,
   textId: null,

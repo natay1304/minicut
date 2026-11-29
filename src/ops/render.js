@@ -4,7 +4,7 @@ import path from 'node:path'
 import { render as ffmpegRender, renderFrame, requestCancel, round3 } from '../ffmpeg.js'
 import { OUTPUT_EXT, checkPath } from '../paths.js'
 import { buildTextTrack } from '../textrender.js'
-import { dataRoot, emit, getProject, previewFile } from './history.js'
+import { currentName, dataRoot, emit, getProject, previewFile } from './history.js'
 import { OpError, clipLength, evenSize, findMedia, mustNum, overlayIndex, speedOf } from './project.js'
 import { frameWidth } from './tools.js'
 import { trackById } from './tracks.js'
@@ -24,7 +24,7 @@ const PRESETS = new Set([
 
 const VIDEO_CODECS = new Set(['libx264', 'libx265', 'libvpx-vp9', 'prores_ks'])
 
-let rendering = false
+const rendering = new Set()
 
 function renderOptions(options = {}) {
   if (!options || typeof options.output !== 'string' || !options.output.trim()) {
@@ -127,13 +127,15 @@ function planClips(draft, output) {
 
 async function runRender(options, fixed = {}) {
   const settings = renderOptions({ ...options, ...fixed })
-  if (rendering) throw new OpError('Экспорт уже выполняется')
+  const owner = currentName()
+  if (rendering.has(owner)) throw new OpError('Экспорт этого проекта уже выполняется')
   const draft = getProject()
   const planned = planClips(draft, settings.output)
   const pixelScale = draft.canvas.height > 0 ? settings.height / draft.canvas.height : 1
-  rendering = true
+  rendering.add(owner)
   const tmp = path.join(dataRoot(), 'tmp', randomBytes(6).toString('hex'))
   emit('render-progress', {
+    project: owner,
     output: settings.output,
     time: 0,
     total: planned.duration,
@@ -155,9 +157,10 @@ async function runRender(options, fixed = {}) {
     await ffmpegRender({
       ...settings,
       ...planned,
+      owner,
       textList,
       onProgress(info) {
-        emit('render-progress', { output: settings.output, ...info })
+        emit('render-progress', { project: owner, output: settings.output, ...info })
       },
     })
   } catch (err) {
@@ -165,11 +168,12 @@ async function runRender(options, fixed = {}) {
     if (err instanceof OpError) throw err
     throw new OpError(`Экспорт не удался: ${err.message}`, 500)
   } finally {
-    rendering = false
+    rendering.delete(owner)
     rmSync(tmp, { recursive: true, force: true })
   }
   if (!existsSync(settings.output)) throw new OpError('Экспорт не создал файл', 500)
   emit('render-progress', {
+    project: owner,
     output: settings.output,
     time: planned.duration,
     total: planned.duration,
@@ -296,12 +300,12 @@ export function preview() {
 }
 
 export async function cancelRender() {
-  const pending = requestCancel()
+  const pending = requestCancel(currentName())
   if (!pending) throw new OpError('Рендер не выполняется')
   const result = await pending
   return { cancelled: Boolean(result?.cancelled) }
 }
 
 export function stopRender() {
-  requestCancel()
+  requestCancel(null)
 }
