@@ -28,7 +28,13 @@ export {
   splitAt,
   trim,
 } from './ops/clips.js'
-export { addOverlayTrack, moveClipToTrack, removeOverlayTrack } from './ops/tracks.js'
+export {
+  addOverlayTrack,
+  moveClipToTrack,
+  removeEmptyTracks,
+  removeOverlayTrack,
+  setTrack,
+} from './ops/tracks.js'
 export { addText, importSubtitles, importTranscript, removeText, setStyle, setText } from './ops/texts.js'
 export { detectSilence, removeSilence } from './ops/silence.js'
 export {

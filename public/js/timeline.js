@@ -163,6 +163,7 @@ export function renderTimeline() {
     const el = document.createElement('div')
     el.className = row.track.id === 'main' ? 'track' : 'track track-overlay'
     el.dataset.track = row.track.id
+    if (row.track.hidden) el.classList.add('is-hidden')
     if (dropId === row.track.id) el.classList.add('is-drop')
     const empty = !row.items.length && !(state.drag?.type === 'move' && row.track.id === 'main')
     renderTrack(el, row.items, empty)
@@ -176,6 +177,24 @@ export function renderTimeline() {
     name.textContent = trackLabel(row.track.id)
     label.append(name)
     const index = overlayIndex(row.track.id)
+    if (row.track.hidden) label.classList.add('is-hidden')
+    if (index) {
+      const eye = document.createElement('button')
+      eye.type = 'button'
+      eye.className = 'track-eye'
+      eye.setAttribute('aria-pressed', String(Boolean(row.track.hidden)))
+      eye.textContent = row.track.hidden ? '○' : '●'
+      eye.title = row.track.hidden ? 'Показать дорожку' : 'Скрыть дорожку (не попадёт в превью и экспорт)'
+      eye.setAttribute(
+        'aria-label',
+        `${row.track.hidden ? 'Показать' : 'Скрыть'} ${trackLabel(row.track.id)}`,
+      )
+      eye.addEventListener('pointerdown', (event) => event.stopPropagation())
+      eye.addEventListener('click', () => {
+        void postOp('setTrack', { track: row.track.id, hidden: !row.track.hidden }).catch(() => {})
+      })
+      label.append(eye)
+    }
     if (index && index > 1 && !row.track.clips.length) {
       const button = document.createElement('button')
       button.type = 'button'

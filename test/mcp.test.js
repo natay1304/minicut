@@ -56,6 +56,8 @@ test('MCP: initialize, instructions и список инструментов', {
       'subtitles_from_transcript',
       'speech_status',
       'matte_person',
+      'remove_empty_tracks',
+      'set_track',
       'matte_status',
       'cancel_matte',
     ]) {

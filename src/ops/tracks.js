@@ -3,6 +3,7 @@ import { commit } from './history.js'
 import {
   OVERLAY_LIMIT,
   OpError,
+  clipLength,
   mustNum,
   overlayIndex,
   overlayTrackId,
@@ -62,12 +63,14 @@ export function findClipAnywhere(draft, clipId) {
 function timelinePosition(track, index) {
   if (track.kind !== 'ripple') return round3(track.clips[index]?.start ?? 0)
   let acc = 0
-  for (let i = 0; i < index; i++) acc += track.clips[i].out - track.clips[i].in
+  for (let i = 0; i < index; i++) acc += clipLength(track.clips[i])
   return round3(acc)
 }
 
+// Поля клипа, которые переезжают вместе с ним на другую дорожку. speed, vfilters и afilters
+// нельзя терять: иначе клип после переноса меняет длину и вид.
 function clipCore(clip) {
-  return {
+  const core = {
     id: clip.id,
     mediaId: clip.mediaId,
     in: clip.in,
@@ -82,6 +85,10 @@ function clipCore(clip) {
     fadeIn: clip.fadeIn,
     fadeOut: clip.fadeOut,
   }
+  if (clip.speed != null && clip.speed !== 1) core.speed = clip.speed
+  if (clip.vfilters) core.vfilters = clip.vfilters
+  if (clip.afilters) core.afilters = clip.afilters
+  return core
 }
 
 export function addOverlayTrack() {
@@ -99,6 +106,38 @@ export function addOverlayTrack() {
     draft.tracks.push({ id, kind: 'free', clips: [] })
     draft.tracks = sortProjectTracks(draft.tracks)
     return id
+  })
+}
+
+/** Скрыть или показать оверлей-дорожку: скрытая не попадает ни в превью, ни в экспорт, но клипы остаются. */
+export function setTrack(id, patch = {}) {
+  const trackId = parseTrack(id)
+  if (trackId === 'main') throw new OpError('Основную дорожку скрыть нельзя')
+  if (typeof patch.hidden !== 'boolean') throw new OpError('hidden: true или false')
+  return commit((draft) => {
+    const track = draft.tracks.find((item) => item.id === trackId)
+    if (!track) throw new OpError(`Дорожка не найдена: ${trackId}`)
+    if (patch.hidden) track.hidden = true
+    else delete track.hidden
+    return { id: trackId, hidden: patch.hidden }
+  })
+}
+
+/** Убирает оверлей-дорожки (кроме первой), которые только что опустели: пустые дорожки не копим. */
+export function dropEmptied(draft, ids) {
+  draft.tracks = draft.tracks.filter(
+    (track) => !(ids.has(track.id) && track.kind === 'free' && track.id !== 'overlay' && !track.clips.length),
+  )
+}
+
+/** Удаляет все пустые оверлей-дорожки, кроме первой. */
+export function removeEmptyTracks() {
+  return commit((draft) => {
+    const empty = draft.tracks.filter(
+      (track) => track.kind === 'free' && track.id !== 'overlay' && !track.clips.length,
+    )
+    draft.tracks = draft.tracks.filter((track) => !empty.includes(track))
+    return { removed: empty.map((track) => track.id) }
   })
 }
 
@@ -134,6 +173,7 @@ export function moveClipToTrack(clipId, track, start) {
       return found.clip
     }
     found.track.clips.splice(found.index, 1)
+    dropEmptied(draft, new Set([found.track.id]))
     if (target.kind === 'ripple') {
       target.clips.push(core)
       return core

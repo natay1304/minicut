@@ -106,7 +106,7 @@ function planClips(draft, output) {
     return planned
   })
   for (const track of draft.tracks) {
-    if (!overlayIndex(track.id)) continue
+    if (!overlayIndex(track.id) || track.hidden) continue
     for (const clip of track.clips) {
       if (!(clip.out > clip.in)) continue
       duration = Math.max(duration, (clip.start ?? 0) + clipLength(clip))
@@ -116,7 +116,7 @@ function planClips(draft, output) {
   if (!(duration > 0)) throw new OpError('Нет клипов для экспорта')
   const overlays = []
   for (const track of draft.tracks) {
-    if (!overlayIndex(track.id)) continue
+    if (!overlayIndex(track.id) || track.hidden) continue
     for (const clip of track.clips) {
       if (!((clip.start ?? 0) < duration && clip.out > clip.in)) continue
       overlays.push(planClip(draft, clip, output, true))

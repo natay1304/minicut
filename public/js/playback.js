@@ -17,7 +17,7 @@ import {
   canvasInfo,
   clipOnTrackAt,
   clipStart,
-  freeTracks,
+  visibleTracks,
   locate,
   mainClips,
   mainDuration,
@@ -280,7 +280,7 @@ export function shuttle(dir) {
   else state.shuttle = prev < 0 ? Math.max(prev * 2, -8) : -1
   if (state.playing && prev > 0 && state.shuttle > 0 && frontVideo().dataset.mediaId) {
     applyClipRate(frontVideo(), mainClips()[state.playIndex])
-    for (const track of freeTracks()) {
+    for (const track of visibleTracks()) {
       const video = overlayVideos.get(track.id)
       if (!video || video.paused || !video.classList.contains('is-on')) continue
       const over = clipOnTrackAt(track, state.playhead)

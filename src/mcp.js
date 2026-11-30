@@ -643,12 +643,44 @@ mcp.registerTool(
 )
 
 mcp.registerTool(
+  'set_track',
+  {
+    description:
+      'Hide or show an overlay track. A hidden track is left out of the preview, get_frame and the export (its clips stay on the timeline), so you can compare with and without a layer, or park graphics you may need later. The main track cannot be hidden.',
+    inputSchema: {
+      track: z.string().describe('Overlay track: overlay, overlay2 … overlay10'),
+      hidden: z.boolean().describe('true hides the track, false shows it again'),
+    },
+  },
+  async ({ track, hidden }) => reply(await op('setTrack', { track, hidden })),
+)
+
+mcp.registerTool(
+  'remove_empty_tracks',
+  {
+    description:
+      'Delete every empty overlay track (the first overlay track always stays). Tracks that a move or a delete just emptied are already removed automatically; use this to clean up older leftovers.',
+    inputSchema: {},
+  },
+  async () => reply(await op('removeEmptyTracks')),
+)
+
+mcp.registerTool(
   'matte_person',
   {
     description:
-      'Cut the person out of a clip (local rembg). Runs in the background: it returns at once, then poll matte_status until it says done. The result is a new clip on a NEW TOP overlay track at the same timeline position, crop and speed as the source clip, so anything on lower tracks (graphics, text cards) sits behind the person. mode "cutout" (default) is the person on a transparent background (.webm with alpha); mode "matte" is a black-and-white mask video. Needs npm run setup:matte once (see matte_status). Roughly 0.4 s per frame on a laptop CPU: 3 s of 30 fps video takes about 40 s, so try a short clip first. Re-running the same range reuses the saved result.',
+      'Cut the person out of a clip (local rembg). Runs in the background: it returns at once, then poll matte_status until it says done. The result is a new clip on a top overlay track at the same timeline position, crop, speed and video filters as the source clip (consecutive pieces share one matte track instead of one track each), so anything on lower tracks (graphics, text cards) sits behind the person. mode "cutout" (default) is the person on a transparent background (.webm with alpha); mode "matte" is a black-and-white mask video. Needs npm run setup:matte once (see matte_status). Roughly 0.4 s per frame on a laptop CPU: 3 s of 30 fps video takes about 40 s, so try a short clip first. Pass clipIds to matte many pieces in one call. Re-running the same range reuses the saved result.',
     inputSchema: {
-      clipId: z.string().describe('Clip id (main track or overlay) whose video contains the person'),
+      clipId: z
+        .string()
+        .optional()
+        .describe('Clip id (main track or overlay) whose video contains the person'),
+      clipIds: z
+        .array(z.string())
+        .optional()
+        .describe(
+          'Several clips in one call (instead of clipId): they are processed one after another, in timeline order, and the results go onto the SAME matte track when they fit one after another',
+        ),
       mode: z
         .enum(['cutout', 'matte'])
         .optional()

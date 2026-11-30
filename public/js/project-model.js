@@ -46,6 +46,11 @@ export function freeTracks(project = state.project) {
     .sort((a, b) => overlayIndex(a.id) - overlayIndex(b.id))
 }
 
+// Дорожки, которые видны в превью и попадают в экспорт: скрытые пропускаем.
+export function visibleTracks(project = state.project) {
+  return freeTracks(project).filter((track) => !track.hidden)
+}
+
 export function displayTracks(project = state.project) {
   const main = trackByName('main', project)
   return [...freeTracks(project)].reverse().concat(main ? [main] : [])
@@ -99,8 +104,8 @@ export function mainDuration(project = state.project) {
 
 export function timelineSpan(project = state.project) {
   let end = mainDuration(project)
-  for (const clip of overlayClips(project)) {
-    end = Math.max(end, (clip.start || 0) + Math.max(0, clipLength(clip)))
+  for (const track of visibleTracks(project)) {
+    for (const clip of track.clips) end = Math.max(end, (clip.start || 0) + Math.max(0, clipLength(clip)))
   }
   for (const text of texts(project)) end = Math.max(end, Number(text.end) || 0)
   return Math.max(0, end)
@@ -167,6 +172,7 @@ export function overlaySourceTime(clip, time) {
 export function projectSignature(project) {
   const body = (project.tracks || []).map((track) => ({
     id: track.id,
+    hidden: Boolean(track.hidden),
     clips: track.clips.map((clip) => [
       clip.id,
       clip.mediaId,

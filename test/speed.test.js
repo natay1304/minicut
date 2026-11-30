@@ -171,3 +171,20 @@ test('кадр: в окно попадают только нужные куск�
   assert.equal(win.overlays.length, 0)
   assert.equal(framePlan({ ...planned, duration: 40 }, 30), null)
 })
+
+test('перенос между дорожками сохраняет скорость и фильтры, позицию считает по длине', { skip }, async () => {
+  const file = makeVideo(dir, 'move.mp4', 6)
+  await ops.newProject('move-speed')
+  const media = await ops.importMedia(file)
+  const first = ops.addClip(media.id, 0, 3)
+  const second = ops.addClip(media.id, 3, 6)
+  ops.setClip(first.id, { speed: 2 })
+  ops.setClip(second.id, { speed: 1.5, vfilters: 'eq=brightness=0.1' })
+  const moved = ops.moveClipToTrack(second.id, 'overlay2')
+  assert.equal(moved.speed, 1.5)
+  assert.equal(moved.vfilters, 'eq=brightness=0.1')
+  // раньше позиция брала out-in без скорости: 3 с вместо 1,5 с
+  assert.equal(moved.start, 1.5)
+  const back = ops.moveClipToTrack(second.id, 'main')
+  assert.equal(back.speed, 1.5)
+})

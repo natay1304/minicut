@@ -5,12 +5,11 @@ import {
   canvasInfo,
   clipById,
   clipOnTrackAt,
-  freeTracks,
+  visibleTracks,
   locate,
   mainClips,
   mainDuration,
   mediaById,
-  overlayClips,
   styleMap,
   texts,
   trackLabel,
@@ -103,7 +102,7 @@ export function paintCanvas() {
     if (loc) applyFrame(hooks.frontVideo(), viewClip(loc.clip))
   }
   const overs = []
-  for (const track of freeTracks()) {
+  for (const track of visibleTracks()) {
     const clip = clipOnTrackAt(track, state.playhead)
     const video = overlayVideos.get(track.id)
     if (clip && video && video.dataset.clipId === clip.id) applyFrame(video, viewClip(clip))
@@ -121,7 +120,8 @@ export function paintCanvas() {
       `${trackLabel(clipById(over.id)?.track.id || 'overlay')}: ${over.name || mediaById(over.mediaId)?.name || over.id}${speedTag(over)}`,
     )
   stageMeta.textContent = parts.join(' · ')
-  const hasVisual = mainClips().length > 0 || overlayClips().length > 0 || texts().length > 0
+  const hasVisual =
+    mainClips().length > 0 || visibleTracks().some((track) => track.clips.length) || texts().length > 0
   stageEmpty.hidden = hasVisual
   hooks.syncCrop?.()
 }

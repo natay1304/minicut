@@ -10,6 +10,7 @@ A small local web video editor for vertical videos (reels, 1080×1920). Cut on a
 
 ## Features
 - Main track (ripple) plus up to 10 overlay tracks
+- Hide any overlay track to compare with and without a layer (left out of the preview and the export, clips stay)
 - Per-clip scale, position, volume, mute and fades; multi-select, snapping, undo/redo (100 steps)
 - **Crop tool** (button «Кадрировать» on the preview): drag the sides of a clip's frame, pan and zoom the picture inside it; presets for full frame, top half and bottom half
 - **Split screen**: a clip can cover only part of the canvas (`region`), so two videos share one frame; the preview matches the export exactly
@@ -42,7 +43,9 @@ npm run mcp:install                # print the config with your absolute paths
 npm run mcp:install -- --code      # register in Claude Code
 npm run mcp:install -- --desktop   # add to Claude Desktop / Cowork (backs up your config)
 ```
-Restart the app, then ask Claude: *"Import `/path/to/talk.mp4`, remove the pauses and put it on the main track."* You watch the result live at http://127.0.0.1:4317. The MCP server starts the editor by itself if it isn't running. Tools, examples and troubleshooting: [docs/MCP.md](docs/MCP.md) (Russian); the full tool table is in [docs/API.md](docs/API.md).
+Restart the app, then ask Claude: *"Import `/path/to/talk.mp4`, remove the pauses and put it on the main track."* You watch the result live at http://127.0.0.1:4317. The MCP server starts the editor by itself if it isn't running. Setup, examples, tools and troubleshooting: [docs/MCP.en.md](docs/MCP.en.md) (also [in Russian](docs/MCP.md)); the full tool table is in [docs/API.md](docs/API.md) (Russian).
+
+Main tools: `get_project`, `import_media`, `add_clip`, `split`, `trim`, `set_clip`, `move_clip_to_track`, `add_text`, `import_subtitles`, `transcribe`, `find_repeats`, `cut_source_range`, `remove_silence`, `matte_person`, `get_frame`, `preview`, `render`, `undo`. Each Claude session works on its own project tab, so you can check one project while Claude edits another.
 
 ## Limitations
 - Speech recognition needs a one-time setup (`npm run setup:speech`, about 570 MB for the default model) and is tested on macOS; the Windows setup is automated but not tested on a real machine.

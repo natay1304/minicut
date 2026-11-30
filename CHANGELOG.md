@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Hide tracks: a dot next to an overlay track's name hides it from the preview, `get_frame` and the export while its clips stay on the timeline (the project length follows the visible tracks). MCP tool `set_track { track, hidden }`; the main track can't be hidden
+- Empty overlay tracks are removed: a track that a move or delete just emptied disappears on its own (the first overlay track stays, and a track you added yourself is not touched). New tool `remove_empty_tracks` cleans up older leftovers
+- Fix: moving a clip to another track (`move_clip_to_track`) dropped its `speed`, `vfilters` and `afilters` and placed it using the unsped length. Both are kept now
+- Person matte: `clipIds` mattes several clips in one call, and consecutive pieces share one matte track instead of one track each; the matte plays at the source clip's speed
+- Docs: English MCP guide (`docs/MCP.en.md`), tool table, projects and tabs for parallel sessions, a "graphics behind the person" recipe, troubleshooting for stale MCP processes
 - Person matte: MCP tool `matte_person` (plus `matte_status` and `cancel_matte`) cuts a person out of a clip locally with rembg and puts the result on a new top overlay track, at the same position, crop and speed, so graphics on lower tracks sit behind the person. `mode: "cutout"` gives a transparent `.webm`, `mode: "matte"` a black-and-white mask video. Runs in the background with progress in the editor status line; a repeat run of the same range reuses the saved file. One-time setup: `npm run setup:matte` (docs/MATTE.md)
 - Project tabs: open several projects at once and switch between them like browser tabs (click, × or middle click to close, `+` to open or create, Alt+1…9 and Alt+[ / ] to switch). Each tab keeps its own playhead, selection and undo history. A dot on a tab means that project changed in the background
 - Several sessions can edit different projects at the same time: every MCP session works on its own project, `new_project` and `load_project` open a tab without taking the user's focus. The HTTP API takes the project from the `X-Project` header or `?project=`

@@ -4,7 +4,7 @@ import { hooks } from './hooks.js'
 import { applyFrame, mediaUrl, paintCanvas } from './preview-canvas.js'
 import {
   clipOnTrackAt,
-  freeTracks,
+  visibleTracks,
   locate,
   mainClips,
   mainDuration,
@@ -91,7 +91,7 @@ function clearOverlay() {
 }
 
 export function syncOverlayPool() {
-  const ids = new Set(freeTracks().map((track) => track.id))
+  const ids = new Set(visibleTracks().map((track) => track.id))
   for (const id of [...overlayVideos.keys()]) {
     if (ids.has(id)) continue
     const video = overlayVideos.get(id)
@@ -101,7 +101,7 @@ export function syncOverlayPool() {
   }
   const before = $('captions')
   const box = $('canvas-box')
-  for (const track of freeTracks()) {
+  for (const track of visibleTracks()) {
     let video = overlayVideos.get(track.id)
     if (!video) {
       video = document.createElement('video')
@@ -311,7 +311,7 @@ function syncOneOverlay(track, time, play) {
 
 export function syncOverlay(time, { play }) {
   syncOverlayPool()
-  return Promise.all(freeTracks().map((track) => syncOneOverlay(track, time, play)))
+  return Promise.all(visibleTracks().map((track) => syncOneOverlay(track, time, play)))
 }
 
 function seekOverlay(video, track, clip, source, play) {
@@ -349,7 +349,7 @@ function seekOverlay(video, track, clip, source, play) {
 export function kickOverlay(time) {
   if (state.shuttle <= 0) return
   syncOverlayPool()
-  for (const track of freeTracks()) {
+  for (const track of visibleTracks()) {
     const clip = clipOnTrackAt(track, time)
     const video = overlayVideos.get(track.id)
     if (!clip || !video) continue

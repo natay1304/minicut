@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { hasFfmpeg, makeVideo, useTempData } from './helpers.js'
@@ -81,11 +82,35 @@ test(
     const state = ops.matteState()
     assert.equal(state.running, null)
     assert.equal(state.last.status, 'done')
-    assert.match(state.last.output, /\.webm$/)
-    const overlay = ops.getProject().tracks.find((t) => t.id === state.last.track)
+    assert.match(state.last.placed[0].media.path, /\.webm$/)
+    const overlay = ops.getProject().tracks.find((t) => t.id === state.last.placed[0].track)
     assert.equal(overlay.clips.length, 1)
     // повторный запуск того же диапазона берёт готовый файл
     const again = await ops.matte({ clipId: clip.id, size: 320 })
     assert.equal(again.cached, true)
+    assert.equal(again.placed.length, 1)
   },
 )
+
+test('куски подряд ложатся на одну дорожку масок, не на разные', async () => {
+  if (!hasFfmpeg()) return
+  await ops.newProject('seq')
+  const media = await ops.importMedia(makeVideo(dir, 'seq.mp4', 4))
+  const a = ops.addClip(media.id, 0, 1)
+  const b = ops.addClip(media.id, 1, 2)
+  ops.setClip(b.id, { speed: 1.5 })
+  mkdirSync(path.join(dir, 'mattes'), { recursive: true })
+  const file = makeVideo(dir, 'mattes/seq-matte.mp4', 1)
+  const info = { duration: 1, width: 320, height: 568, fps: 30 }
+  const take = (id) => placeMatte({ project: ops.getProject(), sourceId: id, file, info, label: 'человек' })
+  const first = take(a.id)
+  const second = take(b.id)
+  assert.equal(second.track, first.track)
+  const track = ops.getProject().tracks.find((t) => t.id === first.track)
+  assert.equal(track.clips.length, 2)
+  assert.equal(track.clips[1].speed, 1.5)
+  assert.equal(track.clips[1].start > track.clips[0].start, true)
+  // наложение по времени: тому же месту нужна другая дорожка
+  const overlap = take(a.id)
+  assert.notEqual(overlap.track, first.track)
+})

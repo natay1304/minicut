@@ -221,6 +221,10 @@ function runOp(op, args) {
       return ops.addOverlayTrack()
     case 'removeOverlayTrack':
       return ops.removeOverlayTrack(field(args, 'id', 0) ?? field(args, 'track', 0))
+    case 'setTrack':
+      return ops.setTrack(field(args, 'track', 0) ?? field(args, 'id', 0), objectArgs(args))
+    case 'removeEmptyTracks':
+      return ops.removeEmptyTracks()
     case 'moveClipToTrack':
       return ops.moveClipToTrack(field(args, 'clipId', 0), field(args, 'track', 1), field(args, 'start', 2))
     case 'getProject':

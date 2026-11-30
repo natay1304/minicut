@@ -242,7 +242,12 @@ export function sortProjectTracks(list) {
     if (!n) continue
     const id = overlayTrackId(n)
     const clips = Array.isArray(track.clips) ? track.clips : []
-    if (!byId.has(id) || track.id === id) byId.set(id, { id, kind: 'free', clips })
+    if (!byId.has(id) || track.id === id) {
+      byId.set(
+        id,
+        track.hidden === true ? { id, kind: 'free', clips, hidden: true } : { id, kind: 'free', clips },
+      )
+    }
   }
   const overlays = [...byId.values()].sort((a, b) => overlayIndex(a.id) - overlayIndex(b.id))
   if (!overlays.length) overlays.push({ id: 'overlay', kind: 'free', clips: [] })
@@ -281,7 +286,8 @@ export function normalizeProject(raw, fallbackName) {
         ? track.clips.map((clip) => normalizeClip(clip, 'free', byId))
         : []
       const id = overlayTrackId(n)
-      if (!overlayBuckets.has(id) || track.id === id) overlayBuckets.set(id, clips)
+      if (!overlayBuckets.has(id) || track.id === id)
+        overlayBuckets.set(id, { clips, hidden: track.hidden === true })
     }
   } else if (Array.isArray(raw.clips)) {
     mainClips = raw.clips.map((clip) => normalizeClip(clip, 'ripple', byId))
@@ -290,7 +296,10 @@ export function normalizeProject(raw, fallbackName) {
   }
   const overlays = [...overlayBuckets.keys()]
     .sort((a, b) => overlayIndex(a) - overlayIndex(b))
-    .map((id) => ({ id, kind: 'free', clips: overlayBuckets.get(id) }))
+    .map((id) => {
+      const { clips, hidden } = overlayBuckets.get(id)
+      return hidden ? { id, kind: 'free', clips, hidden: true } : { id, kind: 'free', clips }
+    })
   if (!overlays.length) overlays.push({ id: 'overlay', kind: 'free', clips: [] })
   return {
     version: 2,

@@ -13,7 +13,7 @@ import {
   requireRegion,
   speedOf,
 } from './project.js'
-import { findClip, findClipAnywhere, parseTrack, trackById, trackOf } from './tracks.js'
+import { dropEmptied, findClip, findClipAnywhere, parseTrack, trackById, trackOf } from './tracks.js'
 
 function bounds(inPoint, outPoint, duration) {
   const inn = round3(inPoint)
@@ -188,6 +188,7 @@ export function remove(clipId, track = 'main') {
     const trackId = trackOf(draft, track)
     const found = findClip(draft, clipId, trackId)
     const [removed] = found.track.clips.splice(found.index, 1)
+    dropEmptied(draft, new Set([found.track.id]))
     return removed
   })
 }
@@ -199,13 +200,16 @@ export function removeClips(ids) {
     const found = unique.map((id) => findClipAnywhere(draft, id))
     const drop = new Set(unique)
     const removed = []
+    const touched = new Set()
     for (const track of draft.tracks) {
       track.clips = track.clips.filter((clip) => {
         if (!drop.has(clip.id)) return true
         removed.push(clip)
+        touched.add(track.id)
         return false
       })
     }
+    dropEmptied(draft, touched)
     return removed.length ? removed : found.map((item) => item.clip)
   })
 }
