@@ -225,10 +225,13 @@ function regionChain(input, clip, width, height, fps, shifted, alpha) {
   chain.push(`pad=${rect.w}:${rect.h}:${padX}:${padY}:${fill}`)
   chain.push(`pad=${width}:${height}:${rect.x}:${rect.y}:${fill}`)
   chain.push(`fps=${fpsArg(fps)}`)
-  chain.push(alpha ? 'format=rgba' : 'format=yuv420p')
+  chain.push(alpha ? 'format=rgba' : `${LIMITED_709},format=yuv420p`)
   if (shifted) chain.push(`setpts=PTS-STARTPTS+${sec(clip.start || 0)}/TB`)
   return chain.join(',')
 }
+
+// Единый ограниченный диапазон BT.709: камеры дают full-range (yuvj420p), а плееры его трактуют по-разному.
+const LIMITED_709 = 'scale=in_range=auto:out_range=tv:out_color_matrix=bt709'
 
 // scale 1 = cover холста (или области, если задан region); x/y — сдвиг от центра.
 export function videoChain(input, clip, width, height, fps, shifted, alpha = false) {
@@ -255,7 +258,7 @@ export function videoChain(input, clip, width, height, fps, shifted, alpha = fal
   if (alpha) chain.push('format=yuva420p')
   chain.push(`pad=${width}:${height}:${padX}:${padY}:${alpha ? 'black@0' : 'black'}`)
   chain.push(`fps=${fpsArg(fps)}`)
-  chain.push(alpha ? 'format=yuva420p' : 'format=yuv420p')
+  chain.push(alpha ? 'format=yuva420p' : `${LIMITED_709},format=yuv420p`)
   if (shifted) chain.push(`setpts=PTS-STARTPTS+${sec(clip.start || 0)}/TB`)
   return chain.join(',')
 }
@@ -555,6 +558,9 @@ export function render(plan) {
     '-map',
     '[outa]',
     ...videoEncodeArgs(plan),
+    ...(plan.videoCodec === 'prores_ks'
+      ? []
+      : ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']),
     ...audioEncodeArgs(plan),
     '-t',
     sec(plan.duration),

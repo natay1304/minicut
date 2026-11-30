@@ -802,6 +802,14 @@ input[type='checkbox'] {
   opacity: 1;
 }
 
+.fx-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.55) 100%);
+}
+
 .captions {
   position: absolute;
   inset: 0;
@@ -968,6 +976,31 @@ input[type='checkbox'] {
 .track.is-drop {
   background: var(--line);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.track-mute {
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.track-mute:hover {
+  opacity: 1;
+}
+
+.track-mute + .track-eye {
+  margin-left: 0;
+}
+
+.gutter-track.is-muted .track-mute {
+  opacity: 1;
 }
 
 .track-eye {
@@ -1328,4 +1361,30 @@ dialog h2 {
   .hint {
     flex: 1 1 12rem;
   }
+}
+
+.export-done {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #2f8f4e;
+  border-radius: 6px;
+  background: rgba(47, 143, 78, 0.12);
+  font-size: 13px;
+}
+.export-done strong {
+  color: #2f8f4e;
+}
+.export-done code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.row-wrap {
+  flex-wrap: wrap;
+}
+
+.row-wrap > button {
+  flex: 1 1 auto;
 }

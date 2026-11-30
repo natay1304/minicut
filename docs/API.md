@@ -29,7 +29,10 @@
 | `remove`, `removeClips` | `remove_clip`, `remove_clips` | удаление (на main со сдвигом) |
 | `move` | `move_clip` | порядок на main |
 | `moveClipToTrack` | `move_clip_to_track` | перенос между дорожками |
-| `setTrack` | `set_track` | скрыть или показать оверлей-дорожку (`{track, hidden}`): скрытая не попадает в превью, кадр и экспорт, клипы остаются; в редакторе это кнопка-кружок у названия дорожки. Основную дорожку скрыть нельзя |
+| `extendClip` | `extend_clip` | удлинить клип сверх длины файла: последний кадр замирает (`{clipId, duration}`) |
+| `clearTexts` | `clear_texts` | удалить все подписи |
+| `regenerateSubtitles` | `regenerate_subtitles` | заменить все подписи новыми из расшифровки |
+| `setTrack` | `set_track` | скрыть или показать оверлей-дорожку (`{track, hidden}`) и убрать или вернуть звук дорожки (`{track, muted}`): скрытая не попадает в превью, кадр и экспорт, клипы остаются; в редакторе это кнопка-кружок у названия дорожки. Основную дорожку скрыть нельзя |
 | `addOverlayTrack`, `removeOverlayTrack`, `removeEmptyTracks` | `add_overlay_track`, `remove_overlay_track`, `remove_empty_tracks` | управление оверлей-дорожками. Дорожка, которую перенос или удаление клипа только что опустошили, исчезает сама (первая `overlay` остаётся); `removeEmptyTracks` убирает все пустые |
 | `setClip`, `setClips` | `set_clip`, `set_clips` | scale, x, y, region, speed, vfilters, afilters, volume, muted, fadeIn, fadeOut, name, start |
 | `detectSilence`, `removeSilence` | `detect_silence`, `remove_silence` | поиск и вырезание пауз |

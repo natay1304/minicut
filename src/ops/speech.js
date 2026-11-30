@@ -186,6 +186,24 @@ export function cutSourceRange(mediaId, start, end) {
   })
 }
 
+/**
+ * Пересоздаёт подписи заново: заменяет все существующие подписями из расшифровки. Берёт первое
+ * медиа основной дорожки, у которого есть расшифровка (или то, что указано в options.mediaId).
+ */
+export function regenerateSubtitles(options = {}) {
+  const current = getProject()
+  const mediaId =
+    options.mediaId ||
+    trackById(current, 'main')
+      .clips.map((clip) => clip.mediaId)
+      .find((id) => {
+        const media = current.media.find((item) => item.id === id)
+        return Array.isArray(media?.words) && media.words.length
+      })
+  if (!mediaId) throw new OpError('Нет расшифровки: сначала выполните transcribe для видео основной дорожки')
+  return subtitlesFromTranscript(mediaId, { ...options, replace: true })
+}
+
 /** Создаёт подписи из расшифровки по клипам основной дорожки (время на таймлайне). */
 export function subtitlesFromTranscript(mediaId, options = {}) {
   const { words } = wordsOf(mediaId)

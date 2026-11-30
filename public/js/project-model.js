@@ -173,6 +173,7 @@ export function projectSignature(project) {
   const body = (project.tracks || []).map((track) => ({
     id: track.id,
     hidden: Boolean(track.hidden),
+    muted: Boolean(track.muted),
     clips: track.clips.map((clip) => [
       clip.id,
       clip.mediaId,
@@ -187,6 +188,9 @@ export function projectSignature(project) {
 }
 
 export function viewClip(clip) {
-  if (!clip || !state.previewPatch || state.previewPatch.id !== clip.id) return clip
-  return { ...clip, ...state.previewPatch }
+  if (!clip) return clip
+  const patched =
+    state.previewPatch && state.previewPatch.id === clip.id ? { ...clip, ...state.previewPatch } : clip
+  // звук выключен на всей дорожке: клип в превью без звука, его собственные настройки не трогаем
+  return clipById(clip.id)?.track.muted ? { ...patched, muted: true } : patched
 }

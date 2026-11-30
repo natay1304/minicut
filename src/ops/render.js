@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { log } from '../logger.js'
 import { render as ffmpegRender, renderFrame, requestCancel, round3 } from '../ffmpeg.js'
 import { OUTPUT_EXT, checkPath } from '../paths.js'
 import { buildTextTrack } from '../textrender.js'
@@ -70,7 +71,7 @@ function renderOptions(options = {}) {
   }
 }
 
-function planClip(draft, clip, output, free) {
+function planClip(draft, clip, output, free, trackMuted = false) {
   const media = findMedia(draft.media, clip.mediaId)
   if (!(clip.out > clip.in)) throw new OpError(`У клипа ${clip.id} пустая длительность`)
   if (!existsSync(media.path)) throw new OpError(`Файл не найден: ${media.path}`)
@@ -81,7 +82,7 @@ function planClip(draft, clip, output, free) {
     out: clip.out,
     hasAudio: Boolean(media.hasAudio),
     volume: clip.volume,
-    muted: free ? (clip.muted == null ? true : Boolean(clip.muted)) : Boolean(clip.muted),
+    muted: trackMuted || (free ? (clip.muted == null ? true : Boolean(clip.muted)) : Boolean(clip.muted)),
     fadeIn: clip.fadeIn,
     fadeOut: clip.fadeOut,
     speed: speedOf(clip),
@@ -101,7 +102,7 @@ function planClips(draft, output) {
   if (!main.clips.length) throw new OpError('Нет клипов для экспорта')
   let duration = 0
   const mainPlan = main.clips.map((clip) => {
-    const planned = planClip(draft, clip, output, false)
+    const planned = planClip(draft, clip, output, false, main.muted === true)
     duration += clipLength(clip)
     return planned
   })
@@ -119,7 +120,7 @@ function planClips(draft, output) {
     if (!overlayIndex(track.id) || track.hidden) continue
     for (const clip of track.clips) {
       if (!((clip.start ?? 0) < duration && clip.out > clip.in)) continue
-      overlays.push(planClip(draft, clip, output, true))
+      overlays.push(planClip(draft, clip, output, true, track.muted === true))
     }
   }
   return { main: mainPlan, overlays, duration }
@@ -133,6 +134,11 @@ async function runRender(options, fixed = {}) {
   const planned = planClips(draft, settings.output)
   const pixelScale = draft.canvas.height > 0 ? settings.height / draft.canvas.height : 1
   rendering.add(owner)
+  const startedAt = Date.now()
+  log.info(
+    `export start: project=${owner} output=${settings.output} ${settings.width}x${settings.height}@${settings.fps} crf=${settings.crf} ` +
+      `duration=${planned.duration.toFixed(2)}s main=${planned.main.length} overlays=${planned.overlays.length} loudnorm=${Boolean(settings.loudnorm)}`,
+  )
   const tmp = path.join(dataRoot(), 'tmp', randomBytes(6).toString('hex'))
   emit('render-progress', {
     project: owner,
@@ -164,14 +170,26 @@ async function runRender(options, fixed = {}) {
       },
     })
   } catch (err) {
-    if (err.cancelled) throw new OpError('Рендер отменён')
+    if (err.cancelled) {
+      log.warn(`export cancelled: project=${owner} after ${((Date.now() - startedAt) / 1000).toFixed(1)}s`)
+      throw new OpError('Рендер отменён')
+    }
+    log.error(`export failed: project=${owner} output=${settings.output}: ${err.message}`)
     if (err instanceof OpError) throw err
     throw new OpError(`Экспорт не удался: ${err.message}`, 500)
   } finally {
     rendering.delete(owner)
     rmSync(tmp, { recursive: true, force: true })
   }
-  if (!existsSync(settings.output)) throw new OpError('Экспорт не создал файл', 500)
+  if (!existsSync(settings.output)) {
+    log.error(`export produced no file: project=${owner} output=${settings.output}`)
+    throw new OpError('Экспорт не создал файл', 500)
+  }
+  const seconds = (Date.now() - startedAt) / 1000
+  const bytes = statSync(settings.output).size
+  log.info(
+    `export done: project=${owner} output=${settings.output} size=${(bytes / 1048576).toFixed(1)}MB in ${seconds.toFixed(1)}s`,
+  )
   emit('render-progress', {
     project: owner,
     output: settings.output,
@@ -182,7 +200,12 @@ async function runRender(options, fixed = {}) {
     fps: null,
     eta: 0,
   })
-  return { output: settings.output, duration: planned.duration }
+  return {
+    output: settings.output,
+    duration: planned.duration,
+    bytes,
+    seconds: Math.round(seconds * 10) / 10,
+  }
 }
 
 const FRAME_LEAD = 1

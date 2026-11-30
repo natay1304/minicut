@@ -1,4 +1,5 @@
 import { speedOf } from './clip-time.js'
+import { fxInfo } from './fx.js'
 import { placeImage } from './crop-math.js'
 import { hooks } from './hooks.js'
 import {
@@ -50,6 +51,7 @@ function clearFrameBox(video) {
 }
 
 export function applyFrame(video, clip) {
+  video.style.filter = fxInfo(clip?.vfilters).filter
   const scale = Number(clip?.scale ?? 1)
   const x = Number(clip?.x ?? 0)
   const y = Number(clip?.y ?? 0)
@@ -92,20 +94,30 @@ export function applyFrame(video, clip) {
 
 function speedTag(clip) {
   const speed = Math.round(speedOf(clip) * 1000) / 1000
-  return speed === 1 ? '' : ` ×${speed}`
+  const fx = clip?.vfilters && fxInfo(clip.vfilters).partial ? ' · часть фильтра видна только в экспорте' : ''
+  return `${speed === 1 ? '' : ` ×${speed}`}${fx}`
 }
 
 export function paintCanvas() {
   const total = mainDuration()
   if (total > 0) {
     const loc = locate(Math.min(state.playhead, Math.max(total - 0.001, 0)))
-    if (loc) applyFrame(hooks.frontVideo(), viewClip(loc.clip))
-  }
+    if (loc) {
+      const view = viewClip(loc.clip)
+      applyFrame(hooks.frontVideo(), view)
+      hooks.frontVideo().muted = Boolean(view.muted)
+    }
+    $('fx-vignette').hidden = !(loc && fxInfo(viewClip(loc.clip).vfilters).vignette)
+  } else $('fx-vignette').hidden = true
   const overs = []
   for (const track of visibleTracks()) {
     const clip = clipOnTrackAt(track, state.playhead)
     const video = overlayVideos.get(track.id)
-    if (clip && video && video.dataset.clipId === clip.id) applyFrame(video, viewClip(clip))
+    if (clip && video && video.dataset.clipId === clip.id) {
+      const view = viewClip(clip)
+      applyFrame(video, view)
+      video.muted = Boolean(view.muted ?? true)
+    }
     if (clip) overs.push(clip)
   }
   paintCaptions()

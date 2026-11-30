@@ -1,7 +1,7 @@
 import { request, setApplyProject, setStatus } from './api.js'
 import { bindCrop, syncCropLayer, toggleCrop } from './canvas-edit.js'
 import { bindEditing } from './editing.js'
-import { bindExport, showProgress } from './export.js'
+import { bindExport, onRenderProgress, syncRenderUi } from './export.js'
 import { hooks } from './hooks.js'
 import { bindInspector, fillClipForm, renderInspector, setPair } from './inspector.js'
 import { bindLibrary, renderLibrary, renderProjectButton } from './library.js'
@@ -75,6 +75,7 @@ export function applyProject(project, opts = {}) {
   const span = timelineSpan()
   if (state.playhead > span) state.playhead = span
   renderAll()
+  syncRenderUi()
   if (state.playing) resyncPlayback()
   else void showFrame(state.playhead)
 }
@@ -113,11 +114,8 @@ function connectEvents() {
     }
   })
   source.addEventListener('render-progress', (event) => {
-    if (!state.rendering) return
     try {
-      const info = JSON.parse(event.data)
-      if (info.project && info.project !== state.project.name) return
-      showProgress(info)
+      onRenderProgress(JSON.parse(event.data))
     } catch {
       /* битый пакет */
     }

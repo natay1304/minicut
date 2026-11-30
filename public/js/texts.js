@@ -293,6 +293,19 @@ export function bindTexts() {
     event.preventDefault()
     void saveText()
   })
+  $('text-clear').addEventListener('click', () => {
+    if (!texts().length) return
+    if (!confirm(`Удалить все подписи (${texts().length})? Это можно отменить через Ctrl+Z.`)) return
+    void postOp('clearTexts')
+      .then(() => setStatus('Все подписи удалены'))
+      .catch(() => {})
+  })
+  $('text-regenerate').addEventListener('click', () => {
+    if (texts().length && !confirm('Заменить все подписи новыми из расшифровки?')) return
+    void postOp('regenerateSubtitles')
+      .then((result) => setStatus(`Подписи пересозданы: ${Number(result?.created) || 0}`))
+      .catch(() => {})
+  })
   $('text-delete').addEventListener('click', () => {
     if (!state.textId) return
     void postOp('removeText', { id: state.textId }).catch(() => {})

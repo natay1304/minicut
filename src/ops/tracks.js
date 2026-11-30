@@ -109,17 +109,33 @@ export function addOverlayTrack() {
   })
 }
 
-/** Скрыть или показать оверлей-дорожку: скрытая не попадает ни в превью, ни в экспорт, но клипы остаются. */
+/**
+ * Скрыть/показать оверлей-дорожку (hidden) или выключить/вернуть её звук (muted, любая дорожка).
+ * Скрытая дорожка не попадает ни в превью, ни в экспорт; без звука картинка остаётся. Клипы не меняются.
+ */
 export function setTrack(id, patch = {}) {
   const trackId = parseTrack(id)
-  if (trackId === 'main') throw new OpError('Основную дорожку скрыть нельзя')
-  if (typeof patch.hidden !== 'boolean') throw new OpError('hidden: true или false')
+  const hasHidden = patch.hidden !== undefined
+  const hasMuted = patch.muted !== undefined
+  if (!hasHidden && !hasMuted) throw new OpError('Нужно hidden или muted: true/false')
+  if (hasHidden && typeof patch.hidden !== 'boolean') throw new OpError('hidden: true или false')
+  if (hasMuted && typeof patch.muted !== 'boolean') throw new OpError('muted: true или false')
+  if (hasHidden && trackId === 'main') throw new OpError('Основную дорожку скрыть нельзя')
   return commit((draft) => {
     const track = draft.tracks.find((item) => item.id === trackId)
     if (!track) throw new OpError(`Дорожка не найдена: ${trackId}`)
-    if (patch.hidden) track.hidden = true
-    else delete track.hidden
-    return { id: trackId, hidden: patch.hidden }
+    const result = { id: trackId }
+    if (hasHidden) {
+      if (patch.hidden) track.hidden = true
+      else delete track.hidden
+      result.hidden = patch.hidden
+    }
+    if (hasMuted) {
+      if (patch.muted) track.muted = true
+      else delete track.muted
+      result.muted = patch.muted
+    }
+    return result
   })
 }
 

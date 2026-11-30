@@ -234,6 +234,13 @@ export function overlayTrackId(n) {
   return n === 1 ? 'overlay' : `overlay${n}`
 }
 
+/** Флаги дорожки: hidden (только оверлей) и muted (любая) хранятся, только когда включены. */
+function trackFlags(next, from) {
+  if (from?.hidden === true && next.id !== 'main') next.hidden = true
+  if (from?.muted === true) next.muted = true
+  return next
+}
+
 export function sortProjectTracks(list) {
   const main = list.find((track) => track && track.id === 'main') || { id: 'main', kind: 'ripple', clips: [] }
   const byId = new Map()
@@ -243,15 +250,15 @@ export function sortProjectTracks(list) {
     const id = overlayTrackId(n)
     const clips = Array.isArray(track.clips) ? track.clips : []
     if (!byId.has(id) || track.id === id) {
-      byId.set(
-        id,
-        track.hidden === true ? { id, kind: 'free', clips, hidden: true } : { id, kind: 'free', clips },
-      )
+      byId.set(id, trackFlags({ id, kind: 'free', clips }, track))
     }
   }
   const overlays = [...byId.values()].sort((a, b) => overlayIndex(a.id) - overlayIndex(b.id))
   if (!overlays.length) overlays.push({ id: 'overlay', kind: 'free', clips: [] })
-  return [{ id: 'main', kind: 'ripple', clips: Array.isArray(main.clips) ? main.clips : [] }, ...overlays]
+  return [
+    trackFlags({ id: 'main', kind: 'ripple', clips: Array.isArray(main.clips) ? main.clips : [] }, main),
+    ...overlays,
+  ]
 }
 
 // v1 хранил одну дорожку в clips. Она становится ripple-дорожкой main.
@@ -269,12 +276,14 @@ export function normalizeProject(raw, fallbackName) {
     styles.sub = normalizeStyle(raw.styles.sub || styles.sub)
   }
   let mainClips = []
+  let mainRaw = null
   const overlayBuckets = new Map()
   const v2 = raw.version === 2 || Array.isArray(raw.tracks)
   if (v2 && Array.isArray(raw.tracks)) {
     for (const track of raw.tracks) {
       if (!track || typeof track !== 'object') continue
       if (track.id === 'main') {
+        mainRaw = track
         mainClips = Array.isArray(track.clips)
           ? track.clips.map((clip) => normalizeClip(clip, 'ripple', byId))
           : []
@@ -286,8 +295,7 @@ export function normalizeProject(raw, fallbackName) {
         ? track.clips.map((clip) => normalizeClip(clip, 'free', byId))
         : []
       const id = overlayTrackId(n)
-      if (!overlayBuckets.has(id) || track.id === id)
-        overlayBuckets.set(id, { clips, hidden: track.hidden === true })
+      if (!overlayBuckets.has(id) || track.id === id) overlayBuckets.set(id, { clips, flags: track })
     }
   } else if (Array.isArray(raw.clips)) {
     mainClips = raw.clips.map((clip) => normalizeClip(clip, 'ripple', byId))
@@ -297,8 +305,8 @@ export function normalizeProject(raw, fallbackName) {
   const overlays = [...overlayBuckets.keys()]
     .sort((a, b) => overlayIndex(a) - overlayIndex(b))
     .map((id) => {
-      const { clips, hidden } = overlayBuckets.get(id)
-      return hidden ? { id, kind: 'free', clips, hidden: true } : { id, kind: 'free', clips }
+      const { clips, flags } = overlayBuckets.get(id)
+      return trackFlags({ id, kind: 'free', clips }, flags)
     })
   if (!overlays.length) overlays.push({ id: 'overlay', kind: 'free', clips: [] })
   return {
@@ -306,7 +314,7 @@ export function normalizeProject(raw, fallbackName) {
     name,
     canvas: canvasOf(raw),
     media,
-    tracks: [{ id: 'main', kind: 'ripple', clips: mainClips }, ...overlays],
+    tracks: [trackFlags({ id: 'main', kind: 'ripple', clips: mainClips }, mainRaw), ...overlays],
     texts: normalizeTexts(raw.texts, styles),
     styles,
   }
@@ -371,7 +379,7 @@ export function setCanvas(patch = {}) {
   })
 }
 
-export async function importMedia(filePath) {
+export async function importMedia(filePath, options = {}) {
   if (typeof filePath !== 'string' || !filePath.trim()) throw new OpError('Не указан путь к файлу')
   const abs = checkPath(filePath, { extensions: VIDEO_EXT, label: 'Видеофайл' })
   if (!existsSync(abs)) throw new OpError(`Файл не найден: ${abs}`)
@@ -386,7 +394,7 @@ export async function importMedia(filePath) {
     const media = {
       id: nextId(draft.media, 'm'),
       path: abs,
-      name: path.basename(abs),
+      name: options.name || path.basename(abs),
       duration: info.duration,
       width: info.width,
       height: info.height,

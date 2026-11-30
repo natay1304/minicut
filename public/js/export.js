@@ -13,18 +13,45 @@ function updateRenderButtons() {
   $('cancel-render').hidden = !busy
 }
 
-function beginRender() {
-  clearTimeout(state.hideProgressTimer)
-  state.renderGen += 1
-  state.rendering = true
-  updateRenderButtons()
-  return state.renderGen
+// Рендер идёт у каждого проекта отдельно: вкладки переключаются свободно, кнопки и прогресс следуют за активной.
+const renders = new Map()
+let renderCounter = 0
+
+function activeName() {
+  return state.project?.name || ''
 }
 
-function endRender(gen) {
-  if (gen !== state.renderGen) return
-  state.rendering = false
+export function syncRenderUi() {
+  const job = renders.get(activeName())
+  state.rendering = Boolean(job)
   updateRenderButtons()
+  if (job) showProgress(job.progress || { ratio: 0, pct: 0 })
+  else hideProgress()
+}
+
+export function onRenderProgress(info) {
+  const job = renders.get(info.project)
+  if (!job) return
+  job.progress = info
+  if (info.project === activeName()) showProgress(info)
+}
+
+function beginRender(name) {
+  clearTimeout(state.hideProgressTimer)
+  renderCounter += 1
+  renders.set(name, { gen: renderCounter, progress: null })
+  syncRenderUi()
+  return renderCounter
+}
+
+function isCurrent(name, gen) {
+  return renders.get(name)?.gen === gen
+}
+
+function endRender(name, gen) {
+  if (!isCurrent(name, gen)) return
+  renders.delete(name)
+  syncRenderUi()
 }
 
 export function showProgress(info = {}) {
@@ -79,54 +106,88 @@ function openExport() {
         .trim() || 'ролик'
     if (dir) $('export-path').value = `${dir}${dir.endsWith('/') || dir.endsWith('\\') ? '' : '/'}${name}.mp4`
   }
+  $('export-done').hidden = true
+  $('export-progress-label').textContent = ''
   if (!$('export-dialog').open) $('export-dialog').showModal()
 }
 
+function fileSize(bytes) {
+  const n = Number(bytes)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  return n >= 1048576 ? `${(n / 1048576).toFixed(1)} МБ` : `${Math.round(n / 1024)} КБ`
+}
+
+function showDone(result) {
+  const bits = [`проект «${result.project}»`, `длительность ${formatTime(result.duration)}`]
+  const size = fileSize(result.bytes)
+  if (size) bits.push(size)
+  if (Number.isFinite(Number(result.seconds))) bits.push(`рендер ${result.seconds} с`)
+  $('export-done-info').textContent = bits.join(' · ')
+  $('export-done-path').textContent = result.output || ''
+  $('export-done').hidden = false
+  const dialog = $('export-dialog')
+  if (!dialog.open) dialog.showModal()
+}
+
 async function runExport(body) {
-  if (state.rendering) return
-  const gen = beginRender()
-  setStatus('Экспорт…')
+  const name = activeName()
+  if (renders.has(name)) return
+  $('export-done').hidden = true
+  // модальное окно блокирует страницу, а экспорт идёт долго: закрываем его, прогресс виден в основной полосе
+  if ($('export-dialog').open) $('export-dialog').close()
+  const gen = beginRender(name)
+  setStatus(`Экспорт «${name}»…`)
   showProgress({ ratio: 0, pct: 0, time: 0, total: mainDuration(), output: body.output })
   try {
-    const result = await request('POST', '/api/render', body)
-    if (gen !== state.renderGen) return
-    showProgress({
+    const result = await request('POST', '/api/render', body, name)
+    if (!isCurrent(name, gen)) return
+    const done = {
       ratio: 1,
       pct: 100,
       eta: 0,
       time: result.duration,
       total: result.duration,
       output: result.output,
-    })
-    setStatus(result.output ? `Экспорт готов: ${result.output}` : 'Экспорт готов')
+    }
+    const job = renders.get(name)
+    if (job) job.progress = done
+    if (name === activeName()) showProgress(done)
+    setStatus(result.output ? `Экспорт «${name}» готов: ${result.output}` : `Экспорт «${name}» готов`)
+    showDone({ ...result, project: name })
   } catch (err) {
-    if (gen !== state.renderGen) return
-    hideProgress()
-    if (/отмен/.test(err.message)) setStatus('Рендер отменён')
-    else setStatus(err.message, true)
+    if (!isCurrent(name, gen)) return
+    if (/отмен/.test(err.message)) setStatus(`Рендер «${name}» отменён`)
+    else {
+      endRender(name, gen)
+      setStatus(`«${name}»: ${err.message}`, true)
+      $('export-progress-label').textContent = err.message
+      if (name === activeName() && !$('export-dialog').open) $('export-dialog').showModal()
+    }
   } finally {
-    endRender(gen)
+    endRender(name, gen)
   }
 }
 
 async function runPreview() {
-  if (state.rendering) return
-  const gen = beginRender()
-  setStatus('Собираю предпросмотр…')
+  const name = activeName()
+  if (renders.has(name)) return
+  const gen = beginRender(name)
+  setStatus(`Собираю предпросмотр «${name}»…`)
   showProgress({ ratio: 0, pct: 0, time: 0, total: mainDuration() })
   try {
-    await request('POST', '/api/preview')
-    if (gen !== state.renderGen) return
-    showProgress({ ratio: 1, pct: 100, eta: 0, time: mainDuration(), total: mainDuration() })
-    setStatus('Предпросмотр готов')
-    openProxy()
+    await request('POST', '/api/preview', undefined, name)
+    if (!isCurrent(name, gen)) return
+    setStatus(`Предпросмотр «${name}» готов`)
+    if (name === activeName()) {
+      showProgress({ ratio: 1, pct: 100, eta: 0, time: mainDuration(), total: mainDuration() })
+      openProxy()
+    }
   } catch (err) {
-    if (gen !== state.renderGen) return
-    hideProgress()
-    if (/отмен/.test(err.message)) setStatus('Рендер отменён')
-    else setStatus(err.message, true)
+    if (!isCurrent(name, gen)) return
+    if (/отмен/.test(err.message)) setStatus(`Рендер «${name}» отменён`)
+    else setStatus(`«${name}»: ${err.message}`, true)
   } finally {
-    endRender(gen)
+    endRender(name, gen)
   }
 }
 
@@ -139,9 +200,10 @@ function openProxy() {
 }
 
 export async function cancelRender() {
-  if (!state.rendering) return
+  const name = activeName()
+  if (!renders.has(name)) return
   try {
-    await request('POST', '/api/render/cancel')
+    await request('POST', '/api/render/cancel', undefined, name)
   } catch (err) {
     if (!/не выполняется/.test(err.message)) setStatus(err.message, true)
   }
@@ -278,6 +340,8 @@ export function bindExport() {
     const output = $('export-path').value.trim()
     if (!output) {
       setStatus('Укажите путь для экспорта', true)
+      $('export-progress-label').textContent = 'Укажите путь к файлу, например /Users/имя/Movies/ролик.mp4'
+      $('export-path').focus()
       return
     }
     try {
@@ -291,6 +355,7 @@ export function bindExport() {
     const crf = Number($('export-crf').value)
     if (![width, height, fps, crf].every(Number.isFinite)) {
       setStatus('Проверьте параметры экспорта', true)
+      $('export-progress-label').textContent = 'Проверьте ширину, высоту, кадры в секунду и CRF'
       return
     }
     void runExport({

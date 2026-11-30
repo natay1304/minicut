@@ -42,6 +42,15 @@ export function removeText(id) {
   })
 }
 
+/** Удаляет все подписи разом (стили остаются). */
+export function clearTexts() {
+  return commit((draft) => {
+    const removed = draft.texts.length
+    draft.texts = []
+    return { removed }
+  })
+}
+
 export function setStyle(name, patch = {}) {
   if (typeof name !== 'string' || !name.trim()) throw new OpError('Не указано имя стиля')
   const key = name.trim()

@@ -99,6 +99,7 @@ export function fillClipForm() {
   empty.hidden = true
   form.hidden = false
   fillHeading()
+  $('extend-to').placeholder = `сейчас ${round3(clip.out - clip.in)}`
   $('clip-delete').textContent = state.selectedIds.size > 1 ? 'Удалить выбранные' : 'Удалить'
   if (form.contains(document.activeElement)) {
     hooks.syncCrop?.()

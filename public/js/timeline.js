@@ -178,6 +178,24 @@ export function renderTimeline() {
     label.append(name)
     const index = overlayIndex(row.track.id)
     if (row.track.hidden) label.classList.add('is-hidden')
+    if (row.track.muted) label.classList.add('is-muted')
+    {
+      const mute = document.createElement('button')
+      mute.type = 'button'
+      mute.className = 'track-mute'
+      mute.setAttribute('aria-pressed', String(Boolean(row.track.muted)))
+      mute.textContent = row.track.muted ? '🔇' : '🔊'
+      mute.title = row.track.muted ? 'Вернуть звук дорожки' : 'Убрать звук дорожки'
+      mute.setAttribute(
+        'aria-label',
+        `${row.track.muted ? 'Вернуть звук' : 'Убрать звук'}: ${trackLabel(row.track.id)}`,
+      )
+      mute.addEventListener('pointerdown', (event) => event.stopPropagation())
+      mute.addEventListener('click', () => {
+        void postOp('setTrack', { track: row.track.id, muted: !row.track.muted }).catch(() => {})
+      })
+      label.append(mute)
+    }
     if (index) {
       const eye = document.createElement('button')
       eye.type = 'button'

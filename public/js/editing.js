@@ -1,7 +1,7 @@
 import { postOp, setStatus } from './api.js'
 import { clipLength } from './clip-time.js'
 import { hooks } from './hooks.js'
-import { clipById, freeTracks, mainDuration, overlayClips } from './project-model.js'
+import { clipById, freeTracks, mainDuration, overlayClips, primaryClip } from './project-model.js'
 import { selectOnly } from './selection.js'
 import { $, redoBtn, state, undoBtn } from './state.js'
 import { paintSelection } from './timeline.js'
@@ -74,6 +74,22 @@ export function bindEditing() {
   })
   redoBtn.addEventListener('click', () => {
     void postOp('redo', {}).catch(() => {})
+  })
+  $('clip-extend').addEventListener('click', () => {
+    const clip = primaryClip()
+    const duration = Number($('extend-to').value)
+    if (!clip) return
+    if (!Number.isFinite(duration) || !(duration > clip.out - clip.in)) {
+      setStatus(`Укажите длину больше текущей (${round3(clip.out - clip.in)} с)`, true)
+      return
+    }
+    setStatus('Удлиняю клип…')
+    void postOp('extendClip', { clipId: clip.id, duration })
+      .then(() => {
+        $('extend-to').value = ''
+        setStatus('Клип удлинён')
+      })
+      .catch(() => {})
   })
   $('clip-delete').addEventListener('click', () => {
     void removeSelected()

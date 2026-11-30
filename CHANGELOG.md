@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Make a clip longer than its file: `extend_clip` (and the "Удлинить" field in the clip panel) holds the last frame up to the wanted length, keeps alpha in webm and pads audio with silence. Pictures (png, jpg, webp, gif) can now be imported: they become a 5 s clip that `extend_clip` stretches as long as needed
+- Subtitles: "Удалить все" and "Пересоздать из речи" buttons in the Text panel; MCP tools `clear_texts` and `regenerate_subtitles`
+- Preview shows colour filters: `vfilters` with `eq`, `colorbalance`, `curves` (presets and points), `hue=s` and `vignette` are drawn in the preview through an SVG filter, so the colour grade is visible right away and matches the export closely (an approximation; timed zoom and other filters still show only in the export, the preview says so next to the clip name)
+- Export colour: clips are converted to limited-range BT.709 and the file is tagged, so QuickTime no longer shows full-range camera footage with extra contrast
+- Mute a track: a speaker button on every track (including main) silences it in the preview and the export without touching clip volume or mute settings. MCP `set_track` takes `muted` (and `hidden`, each optional)
+- Several projects can export at once: the export dialog closes on start, tabs stay usable, progress and buttons follow the active tab, and a result window reports the finished file. The server log has `export start/done/failed` lines
 - Hide tracks: a dot next to an overlay track's name hides it from the preview, `get_frame` and the export while its clips stay on the timeline (the project length follows the visible tracks). MCP tool `set_track { track, hidden }`; the main track can't be hidden
 - Empty overlay tracks are removed: a track that a move or delete just emptied disappears on its own (the first overlay track stays, and a track you added yourself is not touched). New tool `remove_empty_tracks` cleans up older leftovers
 - Fix: moving a clip to another track (`move_clip_to_track`) dropped its `speed`, `vfilters` and `afilters` and placed it using the unsped length. Both are kept now

@@ -62,9 +62,9 @@ mcp.registerTool(
   'import_media',
   {
     description:
-      'Import a local video file into the media library. Width and height include display rotation.',
+      'Import a local video file or a picture (png, jpg, webp, gif) into the media library. A picture becomes a 5 s clip (transparency is kept as webm); make it longer with extend_clip. Width and height include display rotation.',
     inputSchema: {
-      path: z.string().describe('Filesystem path to a video file'),
+      path: z.string().describe('Filesystem path to a video or image file'),
     },
   },
   async ({ path: filePath }) => reply(await api('POST', '/api/import', { path: filePath })),
@@ -476,6 +476,46 @@ mcp.registerTool(
 )
 
 mcp.registerTool(
+  'extend_clip',
+  {
+    description:
+      'Make a clip longer than its source file: builds a new file with the clip range plus the last frame held (audio padded with silence) and swaps it in. Use it for pictures (import gives 5 s) and short animated graphics that must stay on screen longer. duration is the wanted clip length in source seconds at speed 1 (max 1800); position, speed, scale and other clip settings are kept.',
+    inputSchema: {
+      clipId: z.string().describe('Clip id'),
+      duration: z.number().describe('New clip length in seconds, longer than the current one'),
+    },
+  },
+  async ({ clipId, duration }) => reply(await op('extendClip', { clipId, duration })),
+)
+
+mcp.registerTool(
+  'clear_texts',
+  {
+    description:
+      'Remove ALL text cues (subtitles and captions) at once. Styles stay. To rebuild subtitles from speech afterwards call subtitles_from_transcript, or use regenerate_subtitles to do both in one step.',
+    inputSchema: {},
+  },
+  async () => reply(await op('clearTexts', {})),
+)
+
+mcp.registerTool(
+  'regenerate_subtitles',
+  {
+    description:
+      'Rebuild the subtitles from speech: deletes every existing text cue and creates new ones from the transcript of the main track (first main-track video that has a transcript, or mediaId). Run transcribe first if there is no transcript.',
+    inputSchema: {
+      mediaId: z
+        .string()
+        .optional()
+        .describe('Media with a transcript; default: first one on the main track'),
+      maxChars: z.number().optional().describe('Max characters per cue (default 36)'),
+      style: z.string().optional().describe('Style name (default sub)'),
+    },
+  },
+  async (args) => reply(await op('regenerateSubtitles', pack(args))),
+)
+
+mcp.registerTool(
   'set_style',
   {
     description: 'Create or update a text style. shadow is { dx, dy, blur, color }.',
@@ -646,13 +686,14 @@ mcp.registerTool(
   'set_track',
   {
     description:
-      'Hide or show an overlay track. A hidden track is left out of the preview, get_frame and the export (its clips stay on the timeline), so you can compare with and without a layer, or park graphics you may need later. The main track cannot be hidden.',
+      'Hide/show a track or mute/unmute its sound. A hidden overlay track is left out of the preview, get_frame and the export (its clips stay on the timeline). A muted track keeps its picture but adds no sound to the preview and the export; clip volume and mute settings are untouched, so unmuting restores them. The main track can be muted but not hidden. Pass hidden, muted or both.',
     inputSchema: {
-      track: z.string().describe('Overlay track: overlay, overlay2 … overlay10'),
-      hidden: z.boolean().describe('true hides the track, false shows it again'),
+      track: z.string().describe('main, or an overlay track: overlay, overlay2 … overlay10'),
+      hidden: z.boolean().optional().describe('true hides an overlay track, false shows it again'),
+      muted: z.boolean().optional().describe('true mutes the whole track, false returns its sound'),
     },
   },
-  async ({ track, hidden }) => reply(await op('setTrack', { track, hidden })),
+  async ({ track, hidden, muted }) => reply(await op('setTrack', pack({ track, hidden, muted }))),
 )
 
 mcp.registerTool(

@@ -3,6 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import * as ops from '../ops.js'
 import { OUTPUT_EXT, VIDEO_EXT, checkPath } from '../paths.js'
+import { IMAGE_EXT } from '../ops/extend.js'
+
+const MEDIA_EXT = new Set([...VIDEO_EXT, ...IMAGE_EXT])
 
 const CLIP_PATCH_KEYS = [
   'scale',
@@ -247,6 +250,12 @@ function runOp(op, args) {
       return ops.findRepeats(field(args, 'mediaId', 0), objectArgs(args))
     case 'cutSourceRange':
       return ops.cutSourceRange(field(args, 'mediaId', 0), field(args, 'start', 1), field(args, 'end', 2))
+    case 'extendClip':
+      return ops.extendClip(field(args, 'clipId', 0), objectArgs(args))
+    case 'regenerateSubtitles':
+      return ops.regenerateSubtitles(objectArgs(args))
+    case 'clearTexts':
+      return ops.clearTexts()
     case 'subtitlesFromTranscript':
       return ops.subtitlesFromTranscript(field(args, 'mediaId', 0), objectArgs(args))
     case 'detectSilence':
@@ -381,7 +390,7 @@ function listVideos(dir) {
   if (!statSync(abs).isDirectory()) throw new ops.OpError('Это не папка')
   const files = readdirSync(abs, { withFileTypes: true })
     .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
-    .filter((entry) => VIDEO_EXT.has(path.extname(entry.name).toLowerCase()))
+    .filter((entry) => MEDIA_EXT.has(path.extname(entry.name).toLowerCase()))
     .map((entry) => ({ name: entry.name, path: path.join(abs, entry.name) }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return { dir: abs, files }

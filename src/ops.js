@@ -1,4 +1,4 @@
-export { importMedia, OpError, setCanvas } from './ops/project.js'
+export { OpError, setCanvas } from './ops/project.js'
 export {
   activeProject,
   closeProject,
@@ -35,7 +35,15 @@ export {
   removeOverlayTrack,
   setTrack,
 } from './ops/tracks.js'
-export { addText, importSubtitles, importTranscript, removeText, setStyle, setText } from './ops/texts.js'
+export {
+  addText,
+  clearTexts,
+  importSubtitles,
+  importTranscript,
+  removeText,
+  setStyle,
+  setText,
+} from './ops/texts.js'
 export { detectSilence, removeSilence } from './ops/silence.js'
 export {
   cancelTranscribe,
@@ -43,11 +51,13 @@ export {
   findInTranscript,
   findRepeats,
   getTranscript,
+  regenerateSubtitles,
   speechState,
   subtitlesFromTranscript,
   transcribe,
 } from './ops/speech.js'
 export { cancelRender, frame, preview, render, stopRender } from './ops/render.js'
+export { extendClip, importMedia } from './ops/extend.js'
 export { cancelMatte, matte, matteState, stopMatte } from './ops/matte.js'
 export { ffmpegRun } from './ops/ffmpeg-run.js'
 export { ffmpegHelp, mediaFrame, probeFile } from './ops/tools.js'
