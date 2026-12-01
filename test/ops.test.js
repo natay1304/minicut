@@ -58,7 +58,7 @@ test('оверлей-дорожки создаются автоматическ�
   ops.addClip(media.id, 0, 1, undefined, 'overlay3')
   const names = ops.getProject().tracks.map((t) => t.id)
   assert.deepEqual(names.slice(0, 4), ['main', 'overlay', 'overlay2', 'overlay3'])
-  assert.throws(() => ops.addClip(media.id, 0, 1, undefined, 'overlay11'), /Максимум 10/)
+  assert.throws(() => ops.addClip(media.id, 0, 1, undefined, 'overlay31'), /Максимум 30/)
 })
 
 test('removeOverlayTrack: пустую можно, с клипами и первую нельзя', { skip }, () => {

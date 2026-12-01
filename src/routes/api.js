@@ -45,6 +45,7 @@ ops.on('project', (project) => broadcast('project', slimProject(project)))
 ops.on('tabs', (info) => broadcast('tabs', info))
 ops.on('matte-progress', (info) => broadcast('matte-progress', info))
 ops.on('render-progress', (info) => broadcast('render-progress', info))
+ops.on('render-log', (info) => broadcast('render-log', info))
 ops.on('transcribe-progress', (info) => broadcast('transcribe-progress', info))
 
 function broadcast(event, data) {
@@ -250,6 +251,8 @@ function runOp(op, args) {
       return ops.findRepeats(field(args, 'mediaId', 0), objectArgs(args))
     case 'cutSourceRange':
       return ops.cutSourceRange(field(args, 'mediaId', 0), field(args, 'start', 1), field(args, 'end', 2))
+    case 'joinClips':
+      return ops.joinClips(objectArgs(args))
     case 'extendClip':
       return ops.extendClip(field(args, 'clipId', 0), objectArgs(args))
     case 'regenerateSubtitles':

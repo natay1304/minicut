@@ -1,7 +1,7 @@
 import { request, setApplyProject, setStatus } from './api.js'
 import { bindCrop, syncCropLayer, toggleCrop } from './canvas-edit.js'
 import { bindEditing } from './editing.js'
-import { bindExport, onRenderProgress, syncRenderUi } from './export.js'
+import { bindExport, onRenderLog, onRenderProgress, syncRenderUi } from './export.js'
 import { hooks } from './hooks.js'
 import { bindInspector, fillClipForm, renderInspector, setPair } from './inspector.js'
 import { bindLibrary, renderLibrary, renderProjectButton } from './library.js'
@@ -116,6 +116,13 @@ function connectEvents() {
   source.addEventListener('render-progress', (event) => {
     try {
       onRenderProgress(JSON.parse(event.data))
+    } catch {
+      /* битый пакет */
+    }
+  })
+  source.addEventListener('render-log', (event) => {
+    try {
+      onRenderLog(JSON.parse(event.data))
     } catch {
       /* битый пакет */
     }

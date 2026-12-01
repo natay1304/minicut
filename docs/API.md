@@ -23,13 +23,14 @@
 | --- | --- | --- |
 | `getProject` | `get_project` | проект целиком |
 | `importMedia` | `import_media` | добавляет файл в библиотеку |
-| `addClip` | `add_clip` | клип на дорожку (`track`: `main`, `overlay`…`overlay10`) |
+| `addClip` | `add_clip` | клип на дорожку (`track`: `main`, `overlay`…`overlay30`) |
 | `split`, `splitAt` | `split` | разрез клипа или по времени таймлайна |
 | `trim` | `trim` | границы клипа внутри исходника |
 | `remove`, `removeClips` | `remove_clip`, `remove_clips` | удаление (на main со сдвигом) |
 | `move` | `move_clip` | порядок на main |
 | `moveClipToTrack` | `move_clip_to_track` | перенос между дорожками |
 | `extendClip` | `extend_clip` | удлинить клип сверх длины файла: последний кадр замирает (`{clipId, duration}`) |
+| `joinClips` | `join_clips` | склеить клипы main в один файл и заменить их одним клипом (`{clipIds?, replace?, output?, name?}`; без `clipIds` склеиваются все) |
 | `clearTexts` | `clear_texts` | удалить все подписи |
 | `regenerateSubtitles` | `regenerate_subtitles` | заменить все подписи новыми из расшифровки |
 | `setTrack` | `set_track` | скрыть или показать оверлей-дорожку (`{track, hidden}`) и убрать или вернуть звук дорожки (`{track, muted}`): скрытая не попадает в превью, кадр и экспорт, клипы остаются; в редакторе это кнопка-кружок у названия дорожки. Основную дорожку скрыть нельзя |

@@ -9,7 +9,7 @@ A small local web video editor for vertical videos (reels, 1080×1920). Cut on a
 [![CI](https://github.com/natay1304/minicut/actions/workflows/ci.yml/badge.svg)](https://github.com/natay1304/minicut/actions/workflows/ci.yml)
 
 ## Features
-- Main track (ripple) plus up to 10 overlay tracks
+- Main track (ripple) plus up to 30 overlay tracks
 - Hide any overlay track to compare with and without a layer (left out of the preview and the export, clips stay)
 - Per-clip scale, position, volume, mute and fades; multi-select, snapping, undo/redo (100 steps)
 - **Crop tool** (button «Кадрировать» on the preview): drag the sides of a clip's frame, pan and zoom the picture inside it; presets for full frame, top half and bottom half

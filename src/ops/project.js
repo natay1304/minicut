@@ -3,7 +3,7 @@ import path from 'node:path'
 import { probe, round3 } from '../ffmpeg.js'
 import { VIDEO_EXT, checkPath } from '../paths.js'
 
-export const OVERLAY_LIMIT = 10
+export const OVERLAY_LIMIT = 30
 
 export class OpError extends Error {
   constructor(message, status = 400, code = 'op_error') {
@@ -219,7 +219,7 @@ function canvasOf(raw) {
   }
 }
 
-// overlay = 1, overlay2 … overlay10. overlay1 — тот же первый оверлей.
+// overlay = 1, overlay2 … overlay30. overlay1 — тот же первый оверлей.
 export function overlayIndex(id) {
   if (id === 'overlay') return 1
   if (typeof id !== 'string') return null

@@ -18,7 +18,7 @@ let bound = null
 const track = z
   .string()
   .optional()
-  .describe('Timeline track: main, or overlay, overlay2 … overlay10. Default: main')
+  .describe('Timeline track: main, or overlay, overlay2 … overlay30. Default: main')
 
 const regionField = z
   .object({
@@ -37,7 +37,7 @@ const INSTRUCTIONS = `minicut is a local video editor. You edit a timeline; the 
 
 How to work:
 0. Several projects can be open as tabs; this session works on one of them (the one active when you first call a tool, or the one you create or open with new_project / load_project). Other sessions and the user can work on other projects at the same time.
-1. get_project first. Times are seconds. Tracks: main (clips play one after another, deleting a clip shifts the rest) and overlay, overlay2 … overlay10 (free clips placed by "start"; a higher number is drawn on top).
+1. get_project first. Times are seconds. Tracks: main (clips play one after another, deleting a clip shifts the rest) and overlay, overlay2 … overlay30 (free clips placed by "start"; a higher number is drawn on top).
 2. import_media with an absolute path (inside the user's home or temp folder, video files only), then add_clip with in/out inside the source file.
 3. Cut with split / trim / remove_clip, reorder with move_clip, tune a clip with set_clip (scale 1 covers the canvas or its region; x/y are fractions of that area, 0 is centered; region null is the full frame, top half {x:0,y:0,w:1,h:0.5}, bottom half {x:0,y:0.5,w:1,h:0.5}; volume 0..2, fadeIn/fadeOut seconds). Overlays are muted by default.
 4. Captions: add_text or import_subtitles (.srt/.ass), style them with set_style. Speech: speech_status, then transcribe (local whisper.cpp, set language when known), get_transcript to read it, find_in_transcript / find_repeats to locate phrases and repeated takes, cut_source_range to remove them, subtitles_from_transcript for captions.
@@ -149,7 +149,7 @@ mcp.registerTool(
       'Move a clip onto another track. Moving onto main appends the clip. Moving onto an overlay keeps its timeline position unless start is set. in, out, scale, position, volume, fades and name stay.',
     inputSchema: {
       clipId: z.string().describe('Clip id to move'),
-      track: z.string().describe('Destination track: main, overlay, overlay2 … overlay10'),
+      track: z.string().describe('Destination track: main, overlay, overlay2 … overlay30'),
       start: z
         .number()
         .optional()
@@ -163,7 +163,7 @@ mcp.registerTool(
 mcp.registerTool(
   'add_overlay_track',
   {
-    description: 'Add the next overlay track (up to overlay10) and return its id.',
+    description: 'Add the next overlay track (up to overlay30) and return its id.',
     inputSchema: {},
   },
   async () => reply(await op('addOverlayTrack')),
@@ -476,6 +476,24 @@ mcp.registerTool(
 )
 
 mcp.registerTool(
+  'join_clips',
+  {
+    description:
+      'Join main-track clips into ONE video file and replace them on the timeline with a single clip. Give clipIds (clips that follow each other on main) to join part of the timeline, or omit it to join all main clips. Trims, speed, volume, fades, filters and region/scale of the joined clips are baked in at canvas size; overlays and texts are not part of the file and keep their timing. replace=false only creates the file and adds it to the media library without touching the timeline. output saves the file at an absolute path (default: the project data folder).',
+    inputSchema: {
+      clipIds: z
+        .array(z.string())
+        .optional()
+        .describe('Clip ids to join (consecutive on main, at least 2); default: all main clips'),
+      replace: z.boolean().optional().describe('Replace the clips with the joined one (default true)'),
+      output: z.string().optional().describe('Absolute .mp4/.mov path for the joined file'),
+      name: z.string().optional().describe('Name of the new clip (default "Склейка")'),
+    },
+  },
+  async (args) => reply(await op('joinClips', pack(args))),
+)
+
+mcp.registerTool(
   'extend_clip',
   {
     description:
@@ -688,7 +706,7 @@ mcp.registerTool(
     description:
       'Hide/show a track or mute/unmute its sound. A hidden overlay track is left out of the preview, get_frame and the export (its clips stay on the timeline). A muted track keeps its picture but adds no sound to the preview and the export; clip volume and mute settings are untouched, so unmuting restores them. The main track can be muted but not hidden. Pass hidden, muted or both.',
     inputSchema: {
-      track: z.string().describe('main, or an overlay track: overlay, overlay2 … overlay10'),
+      track: z.string().describe('main, or an overlay track: overlay, overlay2 … overlay30'),
       hidden: z.boolean().optional().describe('true hides an overlay track, false shows it again'),
       muted: z.boolean().optional().describe('true mutes the whole track, false returns its sound'),
     },

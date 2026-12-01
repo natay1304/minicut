@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Up to 30 overlay tracks (was 10)
+- Join clips: `join_clips` renders all main-track clips, or a consecutive part of them (`clipIds`), into one video file (trims, speed, volume, filters baked in) and replaces them with a single clip; `replace: false` only creates the file
 - Make a clip longer than its file: `extend_clip` (and the "Удлинить" field in the clip panel) holds the last frame up to the wanted length, keeps alpha in webm and pads audio with silence. Pictures (png, jpg, webp, gif) can now be imported: they become a 5 s clip that `extend_clip` stretches as long as needed
 - Subtitles: "Удалить все" and "Пересоздать из речи" buttons in the Text panel; MCP tools `clear_texts` and `regenerate_subtitles`
 - Preview shows colour filters: `vfilters` with `eq`, `colorbalance`, `curves` (presets and points), `hue=s` and `vignette` are drawn in the preview through an SVG filter, so the colour grade is visible right away and matches the export closely (an approximation; timed zoom and other filters still show only in the export, the preview says so next to the clip name)

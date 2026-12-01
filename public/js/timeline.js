@@ -131,7 +131,7 @@ function renderAddTrack() {
     select.dataset.signature = signature
   }
   select.value = current
-  $('add-overlay-track').disabled = freeTracks().length >= 10
+  $('add-overlay-track').disabled = freeTracks().length >= 30
 }
 
 function syncRuler() {

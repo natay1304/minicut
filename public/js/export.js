@@ -15,6 +15,7 @@ function updateRenderButtons() {
 
 // Рендер идёт у каждого проекта отдельно: вкладки переключаются свободно, кнопки и прогресс следуют за активной.
 const renders = new Map()
+const logs = new Map() // project -> строки журнала (остаются после конца экспорта)
 let renderCounter = 0
 
 function activeName() {
@@ -27,6 +28,27 @@ export function syncRenderUi() {
   updateRenderButtons()
   if (job) showProgress(job.progress || { ratio: 0, pct: 0 })
   else hideProgress()
+  paintLog()
+}
+
+function paintLog() {
+  const box = $('export-log')
+  const lines = logs.get(activeName()) || []
+  box.hidden = !lines.length
+  box.textContent = lines.join('\n')
+  box.scrollTop = box.scrollHeight
+}
+
+function addLog(name, line) {
+  const lines = logs.get(name) || []
+  lines.push(line)
+  if (lines.length > 300) lines.shift()
+  logs.set(name, lines)
+  if (name === activeName()) paintLog()
+}
+
+export function onRenderLog(info) {
+  if (info?.project && info.line) addLog(info.project, info.line)
 }
 
 export function onRenderProgress(info) {
@@ -39,6 +61,7 @@ export function onRenderProgress(info) {
 function beginRender(name) {
   clearTimeout(state.hideProgressTimer)
   renderCounter += 1
+  logs.set(name, [])
   renders.set(name, { gen: renderCounter, progress: null })
   syncRenderUi()
   return renderCounter
@@ -107,7 +130,8 @@ function openExport() {
     if (dir) $('export-path').value = `${dir}${dir.endsWith('/') || dir.endsWith('\\') ? '' : '/'}${name}.mp4`
   }
   $('export-done').hidden = true
-  $('export-progress-label').textContent = ''
+  if (!renders.has(activeName())) $('export-progress-label').textContent = ''
+  paintLog()
   if (!$('export-dialog').open) $('export-dialog').showModal()
 }
 
@@ -160,6 +184,7 @@ async function runExport(body) {
     else {
       endRender(name, gen)
       setStatus(`«${name}»: ${err.message}`, true)
+      addLog(name, `Ошибка: ${err.message}`)
       $('export-progress-label').textContent = err.message
       if (name === activeName() && !$('export-dialog').open) $('export-dialog').showModal()
     }

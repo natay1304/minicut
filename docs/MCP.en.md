@@ -45,7 +45,7 @@ Examples:
 
 Claude gets short instructions automatically (the server's `instructions` field). The key rules:
 - projects are open as tabs; each Claude session works on its own project (the one active at its first call, or one created with `new_project` / `load_project`), and your tabs don't switch, so you can watch one project while Claude edits another;
-- times are in seconds; tracks are `main` (clips play one after another) and `overlay` … `overlay10` (a clip sits at `start`, a higher number draws on top);
+- times are in seconds; tracks are `main` (clips play one after another) and `overlay` … `overlay30` (a clip sits at `start`, a higher number draws on top);
 - `get_project` first, then small steps and a check after each; every change can be undone with `undo`;
 - `scale: 1` covers the canvas, `x` and `y` are offsets in canvas fractions, `volume` is 0 to 2;
 - export only when asked, to a `.mp4` path inside the allowed folders.

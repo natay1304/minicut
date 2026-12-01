@@ -67,7 +67,7 @@ function pickMatteTrack(draft, start, length) {
   const found = free.find(fits)
   if (found) return found
   const top = Math.max(0, ...draft.tracks.map((track) => overlayIndex(track.id) || 0))
-  if (top >= OVERLAY_LIMIT) throw new OpError('Нет свободной оверлей-дорожки для маски (максимум 10)')
+  if (top >= OVERLAY_LIMIT) throw new OpError('Нет свободной оверлей-дорожки для маски (максимум 30)')
   const track = { id: overlayTrackId(top + 1), kind: 'free', clips: [] }
   draft.tracks.push(track)
   draft.tracks = sortProjectTracks(draft.tracks)

@@ -1388,3 +1388,18 @@ dialog h2 {
 .row-wrap > button {
   flex: 1 1 auto;
 }
+
+.export-log {
+  max-height: 160px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--line, rgba(154, 166, 189, 0.25));
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

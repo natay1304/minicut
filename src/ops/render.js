@@ -71,7 +71,7 @@ function renderOptions(options = {}) {
   }
 }
 
-function planClip(draft, clip, output, free, trackMuted = false) {
+export function planClip(draft, clip, output, free, trackMuted = false) {
   const media = findMedia(draft.media, clip.mediaId)
   if (!(clip.out > clip.in)) throw new OpError(`У клипа ${clip.id} пустая длительность`)
   if (!existsSync(media.path)) throw new OpError(`Файл не найден: ${media.path}`)
@@ -135,10 +135,16 @@ async function runRender(options, fixed = {}) {
   const pixelScale = draft.canvas.height > 0 ? settings.height / draft.canvas.height : 1
   rendering.add(owner)
   const startedAt = Date.now()
-  log.info(
-    `export start: project=${owner} output=${settings.output} ${settings.width}x${settings.height}@${settings.fps} crf=${settings.crf} ` +
-      `duration=${planned.duration.toFixed(2)}s main=${planned.main.length} overlays=${planned.overlays.length} loudnorm=${Boolean(settings.loudnorm)}`,
+  const note = (line, level = 'info') => {
+    log[level](`export [${owner}] ${line}`)
+    emit('render-log', { project: owner, line: `${new Date().toLocaleTimeString('ru-RU')} ${line}` })
+  }
+  note(
+    `Старт: ${settings.width}x${settings.height}@${settings.fps}, CRF ${settings.crf}, ${planned.duration.toFixed(1)} с, ` +
+      `клипов main ${planned.main.length}, оверлеев ${planned.overlays.length}, loudnorm ${settings.loudnorm ? 'да' : 'нет'}`,
   )
+  note(`Файл: ${settings.output}`)
+  let lastStep = 0
   const tmp = path.join(dataRoot(), 'tmp', randomBytes(6).toString('hex'))
   emit('render-progress', {
     project: owner,
@@ -167,14 +173,22 @@ async function runRender(options, fixed = {}) {
       textList,
       onProgress(info) {
         emit('render-progress', { project: owner, output: settings.output, ...info })
+        const step = Math.floor((Number(info.pct) || 0) / 10)
+        if (step > lastStep && step < 10) {
+          lastStep = step
+          const bits = [`${step * 10}%`]
+          if (Number(info.fps) > 0) bits.push(`${info.fps} fps`)
+          if (Number(info.eta) > 0) bits.push(`осталось ~${Math.round(info.eta)} с`)
+          note(bits.join(' · '))
+        }
       },
     })
   } catch (err) {
     if (err.cancelled) {
-      log.warn(`export cancelled: project=${owner} after ${((Date.now() - startedAt) / 1000).toFixed(1)}s`)
+      note(`Отменено через ${((Date.now() - startedAt) / 1000).toFixed(1)} с`, 'warn')
       throw new OpError('Рендер отменён')
     }
-    log.error(`export failed: project=${owner} output=${settings.output}: ${err.message}`)
+    note(`ОШИБКА: ${err.message}`, 'error')
     if (err instanceof OpError) throw err
     throw new OpError(`Экспорт не удался: ${err.message}`, 500)
   } finally {
@@ -187,9 +201,7 @@ async function runRender(options, fixed = {}) {
   }
   const seconds = (Date.now() - startedAt) / 1000
   const bytes = statSync(settings.output).size
-  log.info(
-    `export done: project=${owner} output=${settings.output} size=${(bytes / 1048576).toFixed(1)}MB in ${seconds.toFixed(1)}s`,
-  )
+  note(`Готово: ${(bytes / 1048576).toFixed(1)} МБ за ${seconds.toFixed(1)} с`)
   emit('render-progress', {
     project: owner,
     output: settings.output,

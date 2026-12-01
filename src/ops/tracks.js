@@ -16,7 +16,7 @@ export function parseTrack(value) {
   const index = overlayIndex(value)
   if (index) return overlayTrackId(index)
   if (typeof value === 'string' && /^overlay\d+$/.test(value)) {
-    throw new OpError('Максимум 10 оверлей-дорожек')
+    throw new OpError('Максимум 30 оверлей-дорожек')
   }
   throw new OpError(`Неизвестная дорожка: ${value}`)
 }
@@ -101,7 +101,7 @@ export function addOverlayTrack() {
         break
       }
     }
-    if (!next) throw new OpError('Максимум 10 оверлей-дорожек')
+    if (!next) throw new OpError('Максимум 30 оверлей-дорожек')
     const id = overlayTrackId(next)
     draft.tracks.push({ id, kind: 'free', clips: [] })
     draft.tracks = sortProjectTracks(draft.tracks)
