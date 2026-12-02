@@ -199,6 +199,18 @@ function regionRect(region, width, height) {
 }
 
 // cover области, затем scale/x/y внутри неё. Снаружи области — чёрные или прозрачные поля.
+// Старт оверлея по сетке кадров: тогда его кадры ложатся ровно на кадры основной дорожки (иначе до полукадра разницы).
+function gridTime(time, fps) {
+  return fps > 0 ? Math.round(time * fps + 1e-6) / fps : time
+}
+
+// Фильтр overlay показывает кадр врезки уже за кадр до его метки времени, если метки лежат ровно на сетке.
+// Полкадра задержки ставят кадры врезки точно на кадры основной дорожки.
+function overlayPts(clip, fps) {
+  const half = fps > 0 ? 0.5 / fps : 0
+  return gridTime(clip.start || 0, fps) + half
+}
+
 function regionChain(input, clip, width, height, fps, shifted, alpha) {
   const rect = regionRect(clip.region, width, height)
   const scale = clip.scale > 0 ? clip.scale : 1
@@ -226,7 +238,7 @@ function regionChain(input, clip, width, height, fps, shifted, alpha) {
   chain.push(`pad=${width}:${height}:${rect.x}:${rect.y}:${fill}`)
   chain.push(`fps=${fpsArg(fps)}`)
   chain.push(alpha ? 'format=rgba' : `${LIMITED_709},format=yuv420p`)
-  if (shifted) chain.push(`setpts=PTS-STARTPTS+${sec(clip.start || 0)}/TB`)
+  if (shifted) chain.push(`setpts=PTS-STARTPTS+${overlayPts(clip, fps).toFixed(5)}/TB`)
   return chain.join(',')
 }
 
@@ -259,7 +271,7 @@ export function videoChain(input, clip, width, height, fps, shifted, alpha = fal
   chain.push(`pad=${width}:${height}:${padX}:${padY}:${alpha ? 'black@0' : 'black'}`)
   chain.push(`fps=${fpsArg(fps)}`)
   chain.push(alpha ? 'format=yuva420p' : `${LIMITED_709},format=yuv420p`)
-  if (shifted) chain.push(`setpts=PTS-STARTPTS+${sec(clip.start || 0)}/TB`)
+  if (shifted) chain.push(`setpts=PTS-STARTPTS+${overlayPts(clip, fps).toFixed(5)}/TB`)
   return chain.join(',')
 }
 
@@ -332,12 +344,32 @@ function buildGraph(plan) {
   const frameScale = plan.frame?.width ? `,scale=${plan.frame.width}:-2` : ''
   const parts = []
   parts.push(`color=c=black:s=${width}x${height}:r=${fpsArg(fps)}:d=${sec(duration)},format=yuv420p[base]`)
+  // Каждый клип main проходит свой fps=, который округляет число кадров, а concat складывает эти округления:
+  // дорожка уезжала от точных секунд (на них стоят оверлеи) на кадры. Границы клипов привязываем к сетке кадров
+  // по накопленному времени: клип занимает round(конец*fps) - round(начало*fps) кадров, ошибка не копится.
+  // В покадровом окне (plan.frame) клипы нарезаны со своим началом, там оставляем как есть.
+  let acc = 0
+  const videoKept = []
   main.forEach((clip, index) => {
     const dur = clipDuration(clip)
-    parts.push(`${videoChain(`[${index}:v]`, clip, width, height, fps, false)}[mv${index}]`)
+    let chain = videoChain(`[${index}:v]`, clip, width, height, fps, false)
+    let keep = true
+    if (audio) {
+      const frames = Math.round(round3(acc + dur) * fps + 1e-6) - Math.round(round3(acc) * fps + 1e-6)
+      if (frames > 0)
+        chain += `,tpad=stop_mode=clone:stop=${frames},trim=end_frame=${frames},setpts=PTS-STARTPTS`
+      else keep = false
+    }
+    acc += dur
+    if (keep) {
+      parts.push(`${chain}[mv${index}]`)
+      videoKept.push(index)
+    }
     if (audio) parts.push(`${audioChain(index, clip, dur, 0)}[ma${index}]`)
   })
-  parts.push(`${main.map((_, index) => `[mv${index}]`).join('')}concat=n=${main.length}:v=1:a=0[mainv]`)
+  parts.push(
+    `${videoKept.map((index) => `[mv${index}]`).join('')}concat=n=${videoKept.length}:v=1:a=0[mainv]`,
+  )
   if (audio) {
     parts.push(`${main.map((_, index) => `[ma${index}]`).join('')}concat=n=${main.length}:v=0:a=1[maina]`)
   }
@@ -353,7 +385,9 @@ function buildGraph(plan) {
     // Прозрачные поля нужны, чтобы нижние дорожки были видны вокруг врезки.
     parts.push(`${videoChain(`[${input}:v]`, clip, width, height, fps, true, true)}[ov${index}]`)
     const next = `[v${index + 1}]`
-    const enable = esc(`between(t,${sec(clip.start || 0)},${sec(end)})`)
+    const from = gridTime(clip.start || 0, fps) - 0.0005
+    const to = gridTime(end, fps) - 0.0005
+    const enable = esc(`between(t,${from.toFixed(4)},${to.toFixed(4)})`)
     parts.push(`${current}[ov${index}]overlay=0:0:enable='${enable}':eof_action=pass${next}`)
     current = next
     if (audio && !clip.muted && clip.hasAudio) {

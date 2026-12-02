@@ -207,6 +207,126 @@ export function parseFx(vfilters) {
   return { ops, vignette, unsupported }
 }
 
+const FUNCS = ['min', 'max', 'trunc', 'floor', 'ceil', 'round', 'abs']
+
+/** Значение выражения ffmpeg (числа, iw/ih/ow/oh, min/max/trunc…); null, если разобрать нельзя (например, время t). */
+function evalExpr(text, vars) {
+  let src = String(text).replace(/\\/g, '').replace(/^'|'$/g, '').trim()
+  if (!src) return null
+  src = src.replace(/[A-Za-z_][A-Za-z_0-9]*/g, (word) => {
+    if (word in vars) return `(${vars[word]})`
+    if (FUNCS.includes(word)) return `Math.${word}`
+    return '#'
+  })
+  if (src.includes('#') || !/^[\d\s.+\-*/(),A-Za-z]*$/.test(src)) return null
+  try {
+    const n = Number(new Function(`return (${src})`)())
+    return Number.isFinite(n) ? n : null
+  } catch {
+    return null
+  }
+}
+
+const intersect = (a, b) => {
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
+  const w = Math.min(a.x + a.w, b.x + b.w) - x
+  const h = Math.min(a.y + a.h, b.y + b.h) - y
+  return { x, y, w: Math.max(0, w), h: Math.max(0, h) }
+}
+
+/**
+ * Геометрия цепочки vfilters: crop, pad и scale с числами. Источник кладётся в промежуточный кадр W×H
+ * (прямоугольник S), видна из него только часть C. Нужна, чтобы превью повторяло экспорт.
+ * null, если геометрических фильтров нет.
+ */
+export function geometryOf(vfilters, mediaW, mediaH) {
+  if (!vfilters || typeof vfilters !== 'string' || !(mediaW > 0) || !(mediaH > 0)) return null
+  let W = mediaW
+  let H = mediaH
+  let S = { x: 0, y: 0, w: mediaW, h: mediaH }
+  let C = { ...S }
+  let used = false
+  let partial = false
+  for (const raw of splitTop(vfilters, ',')) {
+    const eq = raw.indexOf('=')
+    const name = (eq > 0 ? raw.slice(0, eq) : raw).trim()
+    if (name !== 'crop' && name !== 'pad' && name !== 'scale') continue
+    const { args, positional } = parseArgs(eq > 0 ? raw.slice(eq + 1) : '')
+    const pick = (key, index) => args[key] ?? positional[index]
+    const base = { iw: W, ih: H, in_w: W, in_h: H }
+    if (name === 'crop') {
+      const w = evalExpr(pick('w', 0) ?? 'iw', base)
+      const h = evalExpr(pick('h', 1) ?? 'ih', base)
+      if (w == null || h == null || !(w > 0) || !(h > 0)) {
+        partial = true
+        continue
+      }
+      const vars = { ...base, ow: w, oh: h, out_w: w, out_h: h, w, h }
+      const x = evalExpr(pick('x', 2) ?? '(iw-ow)/2', vars)
+      const y = evalExpr(pick('y', 3) ?? '(ih-oh)/2', vars)
+      if (x == null || y == null) {
+        partial = true
+        continue
+      }
+      const cx = Math.min(Math.max(0, x), Math.max(0, W - w))
+      const cy = Math.min(Math.max(0, y), Math.max(0, H - h))
+      S = { ...S, x: S.x - cx, y: S.y - cy }
+      C = intersect({ ...C, x: C.x - cx, y: C.y - cy }, { x: 0, y: 0, w, h })
+      W = w
+      H = h
+      used = true
+    } else if (name === 'pad') {
+      const w = evalExpr(pick('w', 0) ?? 'iw', base)
+      const h = evalExpr(pick('h', 1) ?? 'ih', base)
+      if (w == null || h == null || !(w >= W) || !(h >= H)) {
+        partial = true
+        continue
+      }
+      const vars = { ...base, ow: w, oh: h, out_w: w, out_h: h, w, h }
+      const x = evalExpr(pick('x', 2) ?? '0', vars)
+      const y = evalExpr(pick('y', 3) ?? '0', vars)
+      if (x == null || y == null) {
+        partial = true
+        continue
+      }
+      const color = String(pick('color', 4) ?? 'black')
+      if (!/@0(\.0+)?$/.test(color) && (w > W || h > H)) partial = true // непрозрачные поля превью не рисует
+      S = { ...S, x: S.x + x, y: S.y + y }
+      C = { ...C, x: C.x + x, y: C.y + y }
+      W = w
+      H = h
+      used = true
+    } else {
+      if (/force_original_aspect_ratio|\bt\b|\bn\b/.test(raw)) {
+        partial = true
+        continue
+      }
+      let w = evalExpr(pick('w', 0), base)
+      let h = evalExpr(pick('h', 1), base)
+      if (w == null || h == null) {
+        partial = true
+        continue
+      }
+      if (w < 0 && h > 0) w = (h * W) / H
+      else if (h < 0 && w > 0) h = (w * H) / W
+      if (!(w > 0) || !(h > 0)) {
+        partial = true
+        continue
+      }
+      const kx = w / W
+      const ky = h / H
+      const m = (r) => ({ x: r.x * kx, y: r.y * ky, w: r.w * kx, h: r.h * ky })
+      S = m(S)
+      C = m(C)
+      W = w
+      H = h
+      used = true
+    }
+  }
+  return used || partial ? { W, H, S, C, used, partial } : null
+}
+
 let defs = null
 const made = new Set()
 
@@ -238,11 +358,13 @@ function hash(text) {
 const cache = new Map()
 
 /** { filter: 'url(#…)' | '', vignette: boolean, partial: boolean } для строки vfilters клипа. */
-export function fxInfo(vfilters) {
-  if (!vfilters) return { filter: '', vignette: false, partial: false }
-  const hit = cache.get(vfilters)
+export function fxInfo(vfilters, mediaW = 0, mediaH = 0) {
+  if (!vfilters) return { filter: '', vignette: false, partial: false, geom: null }
+  const cacheKey = `${vfilters}|${mediaW}x${mediaH}`
+  const hit = cache.get(cacheKey)
   if (hit) return hit
   const { ops, vignette, unsupported } = parseFx(vfilters)
+  const geom = geometryOf(vfilters, mediaW, mediaH)
   let filter = ''
   if (ops.length && typeof document !== 'undefined') {
     const id = `fx-${hash(vfilters)}`
@@ -276,7 +398,12 @@ export function fxInfo(vfilters) {
     }
     filter = `url(#${id})`
   }
-  const info = { filter, vignette, partial: unsupported }
-  cache.set(vfilters, info)
+  const info = {
+    filter,
+    vignette,
+    partial: unsupported || Boolean(geom?.partial),
+    geom: geom?.used ? geom : null,
+  }
+  cache.set(cacheKey, info)
   return info
 }

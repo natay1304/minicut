@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Up to 30 overlay tracks (was 10)
+- Preview matches the export: `crop`, `pad` and numeric `scale` in a clip's `vfilters` are now drawn in the preview (a screen recording cropped and moved to the bottom half no longer shows uncropped), and when paused on a clip with `vfilters` the preview shows the exact frame rendered by the same ffmpeg graph as the export (appears about 2 s after stopping)
+- Export: overlays (including the person cut-outs) no longer drift against the main track. Main-track clips are snapped to the frame grid by cumulative time instead of each clip rounding its own frame count (the main track used to run late by a frame or two over many clips), and overlay frames are aligned to main frames exactly (the overlay filter showed them one frame early)
 - Join clips: `join_clips` renders all main-track clips, or a consecutive part of them (`clipIds`), into one video file (trims, speed, volume, filters baked in) and replaces them with a single clip; `replace: false` only creates the file
 - Make a clip longer than its file: `extend_clip` (and the "Удлинить" field in the clip panel) holds the last frame up to the wanted length, keeps alpha in webm and pads audio with silence. Pictures (png, jpg, webp, gif) can now be imported: they become a 5 s clip that `extend_clip` stretches as long as needed
 - Subtitles: "Удалить все" and "Пересоздать из речи" buttons in the Text panel; MCP tools `clear_texts` and `regenerate_subtitles`

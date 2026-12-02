@@ -1,4 +1,5 @@
 import { speedOf } from './clip-time.js'
+import { refreshExactFrame } from './exact-frame.js'
 import { fxInfo } from './fx.js'
 import { placeImage } from './crop-math.js'
 import { hooks } from './hooks.js'
@@ -51,14 +52,15 @@ function clearFrameBox(video) {
 }
 
 export function applyFrame(video, clip) {
-  video.style.filter = fxInfo(clip?.vfilters).filter
+  const media = clip ? mediaById(clip.mediaId) : null
+  const fx = fxInfo(clip?.vfilters, media?.width || 0, media?.height || 0)
+  video.style.filter = fx.filter
   const scale = Number(clip?.scale ?? 1)
   const x = Number(clip?.x ?? 0)
   const y = Number(clip?.y ?? 0)
   const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1
   const safeX = Number.isFinite(x) ? x : 0
   const safeY = Number.isFinite(y) ? y : 0
-  const media = clip ? mediaById(clip.mediaId) : null
   const canvas = state.project?.canvas
   if (!media?.width || !media?.height || !canvas?.width || !canvas?.height) {
     // Размеры неизвестны: старый способ без точного совпадения с экспортом.
@@ -66,35 +68,59 @@ export function applyFrame(video, clip) {
     video.style.transform = `translate(${safeX * 100}%, ${safeY * 100}%) scale(${safeScale})`
     return
   }
-  // Картинка кладётся так же, как в экспорте (см. placeImage): всё видео, cover по области, затем окно области.
+  // Картинка кладётся так же, как в экспорте (см. placeImage): сначала vfilters (crop, pad, scale дают
+  // промежуточный кадр), затем cover по области и окно области.
+  const geom = fx.geom
   const frame = frameRegion(clip) || { x: 0, y: 0, w: 1, h: 1 }
   const image = placeImage(frame, { x: safeX, y: safeY }, safeScale, {
-    mediaW: media.width,
-    mediaH: media.height,
+    mediaW: geom ? geom.W : media.width,
+    mediaH: geom ? geom.H : media.height,
     canvasW: canvas.width,
     canvasH: canvas.height,
   })
+  // Прямоугольник самого видео и видимая часть в долях холста.
+  let box = { x: image.left, y: image.top, w: image.width, h: image.height }
+  let visible = frame
+  if (geom) {
+    const toCanvas = (r) => ({
+      x: image.left + (r.x / geom.W) * image.width,
+      y: image.top + (r.y / geom.H) * image.height,
+      w: (r.w / geom.W) * image.width,
+      h: (r.h / geom.H) * image.height,
+    })
+    box = toCanvas(geom.S)
+    const c = toCanvas(geom.C)
+    const left = Math.max(frame.x, c.x)
+    const top = Math.max(frame.y, c.y)
+    const right = Math.min(frame.x + frame.w, c.x + c.w)
+    const bottom = Math.min(frame.y + frame.h, c.y + c.h)
+    visible = { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, bottom - top) }
+  }
   const pct = (n) => `${n * 100}%`
-  video.style.left = pct(image.left)
-  video.style.top = pct(image.top)
+  video.style.left = pct(box.x)
+  video.style.top = pct(box.y)
   video.style.right = 'auto'
   video.style.bottom = 'auto'
-  video.style.width = pct(image.width)
-  video.style.height = pct(image.height)
+  video.style.width = pct(box.w)
+  video.style.height = pct(box.h)
   video.style.objectFit = 'fill'
   video.style.transform = 'none'
-  // clip-path в координатах картинки возвращает видимое к области (отрицательный отступ: там поля).
+  // clip-path в координатах видео оставляет только видимое (отрицательный отступ: там поля).
   const inset = (n, size) => `${(n / size) * 100}%`
-  const top = frame.y - image.top
-  const left = frame.x - image.left
-  const right = image.left + image.width - (frame.x + frame.w)
-  const bottom = image.top + image.height - (frame.y + frame.h)
-  video.style.clipPath = `inset(${inset(top, image.height)} ${inset(right, image.width)} ${inset(bottom, image.height)} ${inset(left, image.width)})`
+  const top = visible.y - box.y
+  const left = visible.x - box.x
+  const right = box.x + box.w - (visible.x + visible.w)
+  const bottom = box.y + box.h - (visible.y + visible.h)
+  video.style.clipPath = `inset(${inset(top, box.h)} ${inset(right, box.w)} ${inset(bottom, box.h)} ${inset(left, box.w)})`
 }
 
 function speedTag(clip) {
   const speed = Math.round(speedOf(clip) * 1000) / 1000
-  const fx = clip?.vfilters && fxInfo(clip.vfilters).partial ? ' · часть фильтра видна только в экспорте' : ''
+  const m = clip ? mediaById(clip.mediaId) : null
+  const fx =
+    clip?.vfilters && fxInfo(clip.vfilters, m?.width || 0, m?.height || 0).partial
+      ? ' · часть фильтра видна только в экспорте'
+      : ''
   return `${speed === 1 ? '' : ` ×${speed}`}${fx}`
 }
 
@@ -136,6 +162,7 @@ export function paintCanvas() {
     mainClips().length > 0 || visibleTracks().some((track) => track.clips.length) || texts().length > 0
   stageEmpty.hidden = hasVisual
   hooks.syncCrop?.()
+  refreshExactFrame()
 }
 
 export function paintCaptions() {
