@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Up to 30 overlay tracks (was 10)
+- Tracks by mouse: a "+ new track" row above the timeline (click to add, or drop a clip on it to create the track and move the clip in one step); the × on any overlay track except the first deletes it, asking first when it has clips (`removeOverlayTrack` takes `force`)
+- Speed field sets the speed you want for all clips (it shows the current one) instead of a multiplier
+- Preview draws `fade` filters
 - Preview matches the export: `crop`, `pad` and numeric `scale` in a clip's `vfilters` are now drawn in the preview (a screen recording cropped and moved to the bottom half no longer shows uncropped), and when paused on a clip with `vfilters` the preview shows the exact frame rendered by the same ffmpeg graph as the export (appears about 2 s after stopping)
 - Export: overlays (including the person cut-outs) no longer drift against the main track. Main-track clips are snapped to the frame grid by cumulative time instead of each clip rounding its own frame count (the main track used to run late by a frame or two over many clips), and overlay frames are aligned to main frames exactly (the overlay filter showed them one frame early)
 - Join clips: `join_clips` renders all main-track clips, or a consecutive part of them (`clipIds`), into one video file (trims, speed, volume, filters baked in) and replaces them with a single clip; `replace: false` only creates the file

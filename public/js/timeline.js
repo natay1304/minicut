@@ -1,4 +1,5 @@
 import { postOp, setStatus } from './api.js'
+import { NEW_TRACK } from './timeline-const.js'
 import { clipLength, formatSpeed, speedOf } from './clip-time.js'
 import { hooks } from './hooks.js'
 import {
@@ -159,6 +160,22 @@ export function renderTimeline() {
   trackRows.replaceChildren()
   gutter.replaceChildren()
   const dropId = state.drag?.type === 'overlay-move' ? state.drag.targetTrack : null
+  {
+    // Строка «новая дорожка» над всеми: клик добавляет дорожку, клип, брошенный сюда, создаёт её.
+    const el = document.createElement('div')
+    el.className = 'track track-new'
+    el.dataset.track = NEW_TRACK
+    if (dropId === NEW_TRACK) el.classList.add('is-drop')
+    el.textContent = dropId === NEW_TRACK ? 'Отпустите: клип уйдёт на новую дорожку' : '+ новая дорожка'
+    el.addEventListener('pointerdown', (event) => event.stopPropagation())
+    el.addEventListener('click', () => $('add-overlay-track').click())
+    trackRows.append(el)
+    const label = document.createElement('div')
+    label.className = 'gutter-track gutter-new'
+    if (dropId === NEW_TRACK) label.classList.add('is-drop')
+    label.textContent = '+'
+    gutter.append(label)
+  }
   for (const row of rows) {
     const el = document.createElement('div')
     el.className = row.track.id === 'main' ? 'track' : 'track track-overlay'
@@ -213,7 +230,7 @@ export function renderTimeline() {
       })
       label.append(eye)
     }
-    if (index && index > 1 && !row.track.clips.length) {
+    if (index && index > 1) {
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'track-remove'
@@ -222,7 +239,9 @@ export function renderTimeline() {
       button.setAttribute('aria-label', `Удалить ${trackLabel(row.track.id)}`)
       button.addEventListener('pointerdown', (event) => event.stopPropagation())
       button.addEventListener('click', () => {
-        void postOp('removeOverlayTrack', { id: row.track.id }).catch(() => {})
+        const count = row.track.clips.length
+        if (count && !window.confirm(`Удалить ${trackLabel(row.track.id)} вместе с клипами (${count})?`)) return
+        void postOp('removeOverlayTrack', { id: row.track.id, force: true }).catch(() => {})
       })
       label.append(button)
     }

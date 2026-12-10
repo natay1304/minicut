@@ -14,7 +14,7 @@ import {
   renderTimeline,
   timeFromClientX,
 } from './timeline.js'
-import { SNAP_PX, TRACK_H, clamp, round3 } from './util.js'
+import { NEW_TRACK_H, SNAP_PX, TRACK_H, clamp, round3 } from './util.js'
 
 export function snapEdge(time, ignoreId, withCues = false) {
   const threshold = SNAP_PX / state.zoom
@@ -261,7 +261,7 @@ function clipsInRect(rect) {
   const hits = []
   displayTracks().forEach((track, index) => {
     const items = track.id === 'main' ? buildMainItems() : buildFreeItems(track)
-    const top = index * TRACK_H
+    const top = NEW_TRACK_H + index * TRACK_H
     const bottom = top + TRACK_H
     for (const item of items) {
       const left = item.left

@@ -70,6 +70,17 @@ test('removeOverlayTrack: пустую можно, с клипами и перв
   assert.throws(() => ops.removeOverlayTrack('overlay'))
 })
 
+test('removeOverlayTrack: force удаляет дорожку вместе с клипами', { skip }, () => {
+  ops.addClip(media.id, 0, 1, undefined, 'overlay4')
+  assert.throws(() => ops.removeOverlayTrack('overlay4'), /не пустая/)
+  const res = ops.removeOverlayTrack('overlay4', true)
+  assert.equal(res.removedClips, 1)
+  assert.equal(
+    ops.getProject().tracks.some((t) => t.id === 'overlay4'),
+    false,
+  )
+})
+
 test('moveClipToTrack переносит клип между дорожками', { skip }, () => {
   const clip = track('overlay3').clips[0]
   ops.moveClipToTrack(clip.id, 'overlay', 0.5)

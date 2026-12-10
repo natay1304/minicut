@@ -224,7 +224,7 @@ function runOp(op, args) {
     case 'addOverlayTrack':
       return ops.addOverlayTrack()
     case 'removeOverlayTrack':
-      return ops.removeOverlayTrack(field(args, 'id', 0) ?? field(args, 'track', 0))
+      return ops.removeOverlayTrack(field(args, 'id', 0) ?? field(args, 'track', 0), field(args, 'force', 1) === true)
     case 'setTrack':
       return ops.setTrack(field(args, 'track', 0) ?? field(args, 'id', 0), objectArgs(args))
     case 'removeEmptyTracks':

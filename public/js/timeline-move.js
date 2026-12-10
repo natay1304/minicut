@@ -1,8 +1,9 @@
 import { postOp, request } from './api.js'
 import { hooks } from './hooks.js'
-import { clipById, trackByName } from './project-model.js'
+import { clipById, freeTracks, overlayIndex, trackByName } from './project-model.js'
 import { state } from './state.js'
 import { renderTimeline } from './timeline.js'
+import { NEW_TRACK } from './timeline-const.js'
 import { round3 } from './util.js'
 
 export async function finishMainMove(id, from, newIndex) {
@@ -33,9 +34,30 @@ export async function finishMainMove(id, from, newIndex) {
   }
 }
 
+/** Id оверлей-дорожки над всеми существующими (её ещё нет: сервер создаст при переносе). */
+export function nextTrackId() {
+  const top = Math.max(0, ...freeTracks().map((track) => overlayIndex(track.id) || 0))
+  return top + 1 <= 1 ? 'overlay' : `overlay${top + 1}`
+}
+
 export async function finishOverlayMove(drag) {
   if (!drag) return
   const start = round3(Math.max(0, drag.start))
+  if (drag.targetTrack === NEW_TRACK) {
+    state.drag = null
+    state.pendingProject = null
+    renderTimeline()
+    try {
+      await postOp('moveClipToTrack', { clipId: drag.id, track: nextTrackId(), start })
+    } catch {
+      try {
+        hooks.applyProject(await request('GET', '/api/project'))
+      } catch {
+        renderTimeline()
+      }
+    }
+    return
+  }
   const target = drag.targetTrack || drag.trackId
   const movedTrack = target !== drag.trackId
   state.drag = null

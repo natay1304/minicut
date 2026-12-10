@@ -460,12 +460,15 @@
           </form>
           <form id="speed-form" class="speed-form">
             <label for="speed-factor">
-              Умножить скорость на
-              <input id="speed-factor" type="number" min="0.05" step="0.05" value="1" />
+              Скорость всех клипов
+              <input id="speed-factor" type="number" min="0.25" max="4" step="0.01" value="1" />
             </label>
-            <button type="submit">Применить ко всему</button>
+            <button type="submit">Установить</button>
             <p id="speed-now" class="speed-now" aria-live="polite"></p>
-            <p class="hint speed-hint">Умножает скорость всех клипов; подписи и оверлеи сдвигаются</p>
+            <p class="hint speed-hint">
+              Ставит эту скорость всем клипам; подписи и оверлеи сдвигаются, чтобы остаться на месте
+              относительно видео
+            </p>
           </form>
           <p class="hint">
             Пробел — пуск · ← → кадр · C — кадр · S — разрезать · Delete — удалить · Shift/⌘ клик и рамка · J

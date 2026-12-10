@@ -74,6 +74,12 @@ function renderProjectSpeed() {
   }
   const min = Math.min(...speeds)
   const max = Math.max(...speeds)
+  const input = $('speed-factor')
+  // Поле показывает текущую скорость; пока пользователь печатает, его не трогаем.
+  // base пустой, если скорости разные: «поставить одну скорость» через общий множитель тогда невозможно.
+  input.dataset.base = min === max ? String(min) : ''
+  input.placeholder = min === max ? '' : 'разные'
+  if (document.activeElement !== input) input.value = input.dataset.base
   el.textContent =
     min === max ? `Сейчас у всех клипов ×${min}` : `Сейчас скорости разные: от ×${min} до ×${max}`
 }

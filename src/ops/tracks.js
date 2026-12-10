@@ -157,16 +157,17 @@ export function removeEmptyTracks() {
   })
 }
 
-export function removeOverlayTrack(id) {
+export function removeOverlayTrack(id, force = false) {
   const trackId = parseTrack(id)
   if (trackId === 'main') throw new OpError('Нельзя удалить основную дорожку')
   if (trackId === 'overlay') throw new OpError('Нельзя удалить первую оверлей-дорожку')
   return commit((draft) => {
     const track = draft.tracks.find((item) => item.id === trackId)
     if (!track) throw new OpError(`Дорожка не найдена: ${trackId}`)
-    if (track.clips.length) throw new OpError('Дорожка не пустая')
+    if (track.clips.length && !force) throw new OpError('Дорожка не пустая')
+    const removed = track.clips.length
     draft.tracks = draft.tracks.filter((item) => item.id !== trackId)
-    return { id: trackId }
+    return { id: trackId, removedClips: removed }
   })
 }
 

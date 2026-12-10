@@ -96,11 +96,28 @@ export function bindEditing() {
   })
   $('speed-form').addEventListener('submit', (event) => {
     event.preventDefault()
-    const factor = Number($('speed-factor').value)
-    if (!Number.isFinite(factor) || !(factor > 0)) {
-      setStatus('Множитель скорости должен быть больше нуля', true)
+    const input = $('speed-factor')
+    const target = Number(input.value)
+    const base = Number(input.dataset.base)
+    if (!Number.isFinite(target) || !(target > 0)) {
+      setStatus('Скорость должна быть больше нуля', true)
       return
     }
-    void postOp('scaleSpeed', { factor: round3(factor) }).catch(() => {})
+    if (!base) {
+      setStatus(
+        'У клипов разные скорости: сначала выровняйте их или задайте скорость клипа в инспекторе',
+        true,
+      )
+      return
+    }
+    // Скорости у всех одинаковые, поэтому общий множитель = заданная / текущая.
+    const factor = round3(target / base)
+    if (factor === 1) {
+      setStatus('Такая скорость уже стоит')
+      return
+    }
+    void postOp('scaleSpeed', { factor })
+      .then(() => setStatus(`Скорость всех клипов: ×${round3(target)}`))
+      .catch(() => {})
   })
 }

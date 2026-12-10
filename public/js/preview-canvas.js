@@ -1,6 +1,6 @@
 import { speedOf } from './clip-time.js'
 import { refreshExactFrame } from './exact-frame.js'
-import { fxInfo } from './fx.js'
+import { fadeOpacity, fxInfo } from './fx.js'
 import { placeImage } from './crop-math.js'
 import { hooks } from './hooks.js'
 import {
@@ -51,10 +51,12 @@ function clearFrameBox(video) {
   video.style.objectFit = ''
 }
 
-export function applyFrame(video, clip) {
+export function applyFrame(video, clip, localTime = null) {
   const media = clip ? mediaById(clip.mediaId) : null
   const fx = fxInfo(clip?.vfilters, media?.width || 0, media?.height || 0)
   video.style.filter = fx.filter
+  if (!fx.fades.length) video.style.opacity = ''
+  else if (localTime !== null) video.style.opacity = String(fadeOpacity(fx.fades, localTime))
   const scale = Number(clip?.scale ?? 1)
   const x = Number(clip?.x ?? 0)
   const y = Number(clip?.y ?? 0)
@@ -130,7 +132,7 @@ export function paintCanvas() {
     const loc = locate(Math.min(state.playhead, Math.max(total - 0.001, 0)))
     if (loc) {
       const view = viewClip(loc.clip)
-      applyFrame(hooks.frontVideo(), view)
+      applyFrame(hooks.frontVideo(), view, loc.local)
       hooks.frontVideo().muted = Boolean(view.muted)
     }
     $('fx-vignette').hidden = !(loc && fxInfo(viewClip(loc.clip).vfilters).vignette)
@@ -141,7 +143,7 @@ export function paintCanvas() {
     const video = overlayVideos.get(track.id)
     if (clip && video && video.dataset.clipId === clip.id) {
       const view = viewClip(clip)
-      applyFrame(video, view)
+      applyFrame(video, view, state.playhead - (clip.start || 0))
       video.muted = Boolean(view.muted ?? true)
     }
     if (clip) overs.push(clip)

@@ -156,7 +156,8 @@ export function parseFx(vfilters) {
   const ops = []
   let vignette = false
   let unsupported = false
-  if (!vfilters || typeof vfilters !== 'string') return { ops, vignette, unsupported }
+  const fades = []
+  if (!vfilters || typeof vfilters !== 'string') return { ops, vignette, unsupported, fades }
   for (const raw of splitTop(vfilters, ',')) {
     const eq = raw.indexOf('=')
     const name = (eq > 0 ? raw.slice(0, eq) : raw).trim()
@@ -198,13 +199,23 @@ export function parseFx(vfilters) {
       if (args.h !== undefined || args.H !== undefined) unsupported = true
     } else if (name === 'vignette') {
       vignette = true
+    } else if (name === 'fade') {
+      // Плавное появление/исчезание по альфе в превью показываем прозрачностью; затухание в чёрный остаётся только в экспорте.
+      const type = String(args.t ?? args.type ?? positional[0] ?? 'in')
+      if (num(args.alpha, 0) === 1 && (type === 'in' || type === 'out')) {
+        fades.push({
+          type,
+          st: num(args.st ?? args.start_time, 0),
+          d: Math.max(0, num(args.d ?? args.duration, 1)),
+        })
+      } else unsupported = true
     } else if (!GEOMETRY_FILTERS.has(name) && !COLOR_FILTERS.has(name)) {
       unsupported = true
     } else if (name === 'scale' && /\bt\b|\bn\b/.test(raw)) {
       unsupported = true // зум во времени в превью не показываем
     }
   }
-  return { ops, vignette, unsupported }
+  return { ops, vignette, unsupported, fades }
 }
 
 const FUNCS = ['min', 'max', 'trunc', 'floor', 'ceil', 'round', 'abs']
@@ -359,11 +370,11 @@ const cache = new Map()
 
 /** { filter: 'url(#…)' | '', vignette: boolean, partial: boolean } для строки vfilters клипа. */
 export function fxInfo(vfilters, mediaW = 0, mediaH = 0) {
-  if (!vfilters) return { filter: '', vignette: false, partial: false, geom: null }
+  if (!vfilters) return { filter: '', vignette: false, partial: false, geom: null, fades: [] }
   const cacheKey = `${vfilters}|${mediaW}x${mediaH}`
   const hit = cache.get(cacheKey)
   if (hit) return hit
-  const { ops, vignette, unsupported } = parseFx(vfilters)
+  const { ops, vignette, unsupported, fades } = parseFx(vfilters)
   const geom = geometryOf(vfilters, mediaW, mediaH)
   let filter = ''
   if (ops.length && typeof document !== 'undefined') {
@@ -403,7 +414,18 @@ export function fxInfo(vfilters, mediaW = 0, mediaH = 0) {
     vignette,
     partial: unsupported || Boolean(geom?.partial),
     geom: geom?.used ? geom : null,
+    fades,
   }
   cache.set(cacheKey, info)
   return info
+}
+
+/** Прозрачность 0..1 от fade=…:alpha=1 в момент t (секунды от начала клипа на таймлайне). */
+export function fadeOpacity(fades, t) {
+  let alpha = 1
+  for (const { type, st, d } of fades || []) {
+    const k = d > 0 ? Math.min(1, Math.max(0, (t - st) / d)) : t >= st ? 1 : 0
+    alpha *= type === 'in' ? k : 1 - k
+  }
+  return alpha
 }

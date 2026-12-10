@@ -3,6 +3,7 @@ export const ZOOM_MAX = 280
 export const MIN_CLIP = 0.05
 export const SNAP_PX = 8
 export const TRACK_H = 72
+export const NEW_TRACK_H = 28
 export const CLIP_COLORS = ['#3a4a6b', '#6b3b45', '#3f5a57', '#5a4a70', '#2f5266', '#6a5340']
 export const CLIP_LIMITS = {
   scale: [0.05, 8],
